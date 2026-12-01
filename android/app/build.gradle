@@ -1,0 +1,73 @@
+plugins {
+    id 'com.android.application'
+}
+
+// Die Web-App (index.html, css/, js/, vendor/) liegt im Projekt-Root und wird beim
+// Bauen nach assets/www kopiert. So gibt es nur EINE Quelle für Web und Android.
+def webRoot = rootProject.file('..')
+def webOut = layout.buildDirectory.dir('generated/webassets')
+def syncWebAssets = tasks.register('syncWebAssets', Sync) {
+    from(webRoot) {
+        include 'index.html', 'css/**', 'js/**', 'vendor/**'
+    }
+    into webOut.map { it.dir('www') }
+}
+
+// Signatur: Werte aus keystore.properties (nicht im Git). Fehlt die Datei,
+// wird der Release-Build unsigniert gebaut.
+def ksFile = rootProject.file('keystore.properties')
+def ks = new Properties()
+if (ksFile.exists()) ksFile.withInputStream { ks.load(it) }
+
+android {
+    namespace 'de.handschrift.generator'
+    compileSdk 35
+
+    defaultConfig {
+        applicationId 'de.handschrift.generator'
+        minSdk 26
+        targetSdk 35
+        versionCode 1
+        versionName '1.0.0'
+    }
+
+    signingConfigs {
+        release {
+            if (ksFile.exists()) {
+                storeFile rootProject.file(ks['storeFile'])
+                storePassword ks['storePassword']
+                keyAlias ks['keyAlias']
+                keyPassword ks['keyPassword']
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            if (ksFile.exists()) signingConfig signingConfigs.release
+        }
+    }
+
+    sourceSets {
+        main.assets.srcDirs += webOut
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+tasks.named('preBuild') { dependsOn syncWebAssets }
+
+dependencies {
+    implementation 'androidx.activity:activity:1.9.3'
+    implementation 'androidx.core:core:1.13.1'
+    implementation 'androidx.webkit:webkit:1.12.1'
+}
+
+// Kotlin-Stdlib-Versionen der AndroidX-Bibliotheken angleichen (sonst doppelte Klassen)
+dependencies {
+    implementation platform('org.jetbrains.kotlin:kotlin-bom:1.8.22')
+}

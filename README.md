@@ -64,3 +64,39 @@ python3 -m http.server 8000     # oder: npx serve .
   „Painter“ kann daraus Pfade für jsPDF (`pdf.lines`) oder SVG erzeugen.
 - **Konten / Cloud-Sync:** `store.js` ist die einzige Stelle mit Persistenz. Dort
   `load` und `persist` gegen eine API austauschen.
+
+## Android-App (APK)
+
+`android/` ist ein natives Android-Projekt (Java, minSdk 26 = Android 8, targetSdk 35).
+Es zeigt die Web-App in einer WebView. Beim Bauen werden `index.html`, `css/`, `js/`
+und `vendor/` automatisch nach `assets/www` kopiert, die Web-Version bleibt also die
+einzige Quelle. Jede Änderung an der Web-App landet beim nächsten Build in der APK.
+
+- Die Seite wird über `https://appassets.androidplatform.net/assets/www/` geladen
+  (`WebViewAssetLoader`). So funktionieren ES-Module und localStorage wie im Browser.
+- **Speichern:** In der App gibt es keine Browser-Downloads. `js/export.js` erkennt
+  `window.AndroidBridge` und übergibt die Datei an `AndroidBridge.saveFile()`. Die Datei
+  landet in `Download/Handschrift/`, danach bietet ein Dialog „Öffnen“ und „Teilen“ an.
+- **Importieren:** `<input type="file">` öffnet den System-Dateiauswähler.
+
+### Bauen
+
+```bash
+cd android
+echo "sdk.dir=/pfad/zum/Android/sdk" > local.properties   # oder ANDROID_HOME setzen
+./gradlew assembleRelease     # → app/build/outputs/apk/release/app-release.apk
+./gradlew assembleDebug       # Debug-Variante ohne eigenen Schlüssel
+```
+
+Zum Signieren liest der Release-Build `android/keystore.properties`:
+
+```
+storeFile=keystore/handschrift-release.jks
+storePassword=…
+keyAlias=handschrift
+keyPassword=…
+```
+
+Keystore und Passwörter stehen bewusst nicht im Git. **Bewahre den Keystore gut auf:**
+Updates lassen sich nur mit demselben Schlüssel über eine installierte Version
+installieren. Für eine neue Version `versionCode` in `android/app/build.gradle` erhöhen.
