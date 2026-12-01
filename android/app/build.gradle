@@ -2,13 +2,13 @@ plugins {
     id 'com.android.application'
 }
 
-// Die Web-App (index.html, css/, js/, vendor/) liegt im Projekt-Root und wird beim
+// Die Web-App (index.html, css/, js/) liegt im Projekt-Root und wird beim
 // Bauen nach assets/www kopiert. So gibt es nur EINE Quelle für Web und Android.
 def webRoot = rootProject.file('..')
 def webOut = layout.buildDirectory.dir('generated/webassets')
 def syncWebAssets = tasks.register('syncWebAssets', Sync) {
     from(webRoot) {
-        include 'index.html', 'css/**', 'js/**', 'vendor/**'
+        include 'index.html', 'css/**', 'js/**'
     }
     into webOut.map { it.dir('www') }
 }
@@ -27,8 +27,8 @@ android {
         applicationId 'de.handschrift.generator'
         minSdk 26
         targetSdk 35
-        versionCode 3
-        versionName '1.2.0'
+        versionCode 4
+        versionName '1.3.0'
     }
 
     signingConfigs {

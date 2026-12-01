@@ -30,7 +30,7 @@ python3 -m http.server 8000     # oder: npx serve .
    Ergebnis, „Neu mischen“ erhöht den Seed.
 3. **Malen** (`renderer.js` → `paintPage`): Papier (liniert, kariert …) und Zeichen
    werden in beliebiger Auflösung auf ein Canvas gemalt (`k` = Pixel pro mm).
-   Vorschau, PNG (300 dpi) und PDF (~200 dpi, jsPDF) nutzen dieselbe Funktion.
+   Vorschau, PNG (300 dpi) und PDF (~200 dpi, eigener PDF-Schreiber) nutzen dieselbe Funktion.
    Fehlende Zeichen erscheinen in einer Ersatzschrift und werden als Chips angezeigt.
 
 ## Dateistruktur
@@ -47,7 +47,8 @@ python3 -m http.server 8000     # oder: npx serve .
 | `js/glyph.js` | Geometrie: Hilfslinien, Normalisierung, Strich-Rendering |
 | `js/renderer.js` | Layout (Text → Positionen) und Seitenrendering |
 | `js/export.js` | PDF, PNG, Handschrift als JSON |
-| `vendor/jspdf.umd.min.js` | jsPDF 2.5.1 (MIT), wird erst beim PDF-Export geladen |
+| `js/pdf-writer.js` | Eigener PDF-Schreiber: Seiten als Bilder + eingebettete Samsung-Notes-Notiz |
+| `js/sdocx.js` | Samsung-Notes-Datei (.sdocx) mit echten Stiftstrichen |
 
 ## Typische Erweiterungen
 
@@ -61,7 +62,7 @@ python3 -m http.server 8000     # oder: npx serve .
   Items mit Stil-Flags versehen und in `paintPage` auswerten (dickere Striche,
   Markerrechteck).
 - **Vektor-PDF / SVG-Export:** Das Layout liefert schon Positionen in mm. Ein zweiter
-  „Painter“ kann daraus Pfade für jsPDF (`pdf.lines`) oder SVG erzeugen.
+  „Painter“ kann daraus Pfade für die PDF (`pdf-writer.js`) oder SVG erzeugen.
 - **Konten / Cloud-Sync:** `store.js` ist die einzige Stelle mit Persistenz. Dort
   `load` und `persist` gegen eine API austauschen.
 
@@ -82,11 +83,21 @@ daraus stammen die Vorlagen für `note.note` und `end_tag.bin`). Alle Prüfsumme
 (Notiz-, Seiten-, Ebenen- und Objekt-Hashes) werden neu berechnet. Geprüft wird mit
 dem unabhängigen Parser `@twango/sdocx` und einer Hash-Kontrolle nach Spezifikation.
 
+### Eine PDF für alles
+
+Der Knopf „PDF herunterladen“ baut die PDF so auf wie die „Mit Notes kompatible PDF“
+von Samsung Notes selbst (analysiert an einer echten Export-Datei):
+
+- Jede Seite ist ein JPEG-Bild, die PDF sieht also in jeder App gleich aus.
+- Im Katalog steckt `/PieceInfo/SPenSDK_PAGE_LIST/Private` mit `/Bin0` (die komplette
+  `.sdocx`-Notiz, zlib-komprimiert), `/Count(1)` und `/Length(<ungepackte Größe>)`.
+  Samsung Notes packt die Notiz beim Öffnen aus, andere Programme ignorieren den Block.
+
 ## Android-App (APK)
 
 `android/` ist ein natives Android-Projekt (Java, minSdk 26 = Android 8, targetSdk 35).
 Es zeigt die Web-App in einer WebView. Beim Bauen werden `index.html`, `css/`, `js/`
-und `vendor/` automatisch nach `assets/www` kopiert, die Web-Version bleibt also die
+automatisch nach `assets/www` kopiert, die Web-Version bleibt also die
 einzige Quelle. Jede Änderung an der Web-App landet beim nächsten Build in der APK.
 
 - Die Seite wird über `https://appassets.androidplatform.net/assets/www/` geladen

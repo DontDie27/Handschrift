@@ -77,15 +77,19 @@ function initPreview() {
   $('#btn-pdf').addEventListener('click', async (e) => {
     const btn = e.currentTarget;
     render();
+    if (doc.missing.length && Object.keys(state.glyphs).length) {
+      const ok = confirm(`Diese Zeichen sind noch nicht gezeichnet: ${doc.missing.join(' ')}\n\nIn der PDF erscheinen sie in Ersatzschrift, in Samsung Notes fehlen sie. Trotzdem exportieren?`);
+      if (!ok) return;
+    }
     btn.disabled = true;
     try {
-      await exportPdf(doc, state.glyphs, state.settings, (p) => (btn.textContent = `PDF … ${Math.round(p * 100)} %`));
-      toast('PDF erstellt');
+      const r = await exportPdf(doc, state.glyphs, state.settings, (p) => (btn.textContent = `PDF … ${Math.round(p * 100)} %`));
+      toast(r.samsung ? 'PDF erstellt (mit Samsung-Notes-Daten)' : 'PDF erstellt');
     } catch (err) {
       toast(err.message, { error: true });
     } finally {
       btn.disabled = false;
-      btn.textContent = 'PDF';
+      btn.textContent = 'PDF herunterladen';
     }
   });
   $('#btn-sdocx').addEventListener('click', async (e) => {
