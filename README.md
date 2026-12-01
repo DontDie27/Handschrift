@@ -14,6 +14,22 @@ python3 -m http.server 8000     # oder: npx serve .
 # → http://localhost:8000
 ```
 
+## Als Web-App installieren (PWA)
+
+Die Web-Version ist eine installierbare Web-App: `manifest.webmanifest`, Symbole in
+`icons/`, `sw.js` (Offline-Cache) und `js/pwa.js` (Installieren-Knopf, iOS-Hinweis,
+Update-Hinweis, dauerhafter Speicher).
+
+- **Android/Chrome/Edge:** Knopf „Installieren“ im Hinweisbalken.
+- **iPhone/iPad:** in Safari auf Teilen → „Zum Home-Bildschirm“.
+- Auf Handy und Tablet öffnet der Export das **Teilen-Menü**, damit die Datei direkt in
+  Notability, GoodNotes oder „Dateien“ landet.
+- **Updates:** Nach jeder Änderung `VERSION` in `sw.js` erhöhen und neue Dateien in
+  `FILES` eintragen. Installierte Apps fragen dann, ob sie neu laden sollen.
+- **Hosting:** Eine PWA braucht HTTPS auf einer eigenen Adresse, zum Beispiel GitHub
+  Pages, Netlify oder Cloudflare Pages. Einfach den Projektordner (ohne `android/`)
+  hochladen.
+
 ## Funktionsweise
 
 1. **Zeichnen** (`ui-letters.js`, `drawing.js`): Jedes Zeichen wird als **Vektor-Striche**

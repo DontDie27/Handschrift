@@ -61,6 +61,13 @@ p { margin: .3rem 0; }
 .topnav a { color: var(--muted); text-decoration: none; padding: .3rem .6rem; border-radius: 8px; font-size: .9rem; }
 .topnav a:hover { background: var(--accent-soft); color: var(--text); }
 
+.install-bar {
+  display: flex; align-items: center; gap: .6rem; flex-wrap: wrap; max-width: 1240px; margin: 12px auto 0;
+  padding: .6rem 16px; border-radius: 12px; background: var(--accent-soft); font-size: .9rem; width: calc(100% - 32px);
+}
+.install-bar[hidden] { display: none; }
+.install-bar > span { flex: 1; min-width: 200px; }
+.topbar { padding-top: max(.6rem, env(safe-area-inset-top)); }
 main { max-width: 1240px; margin: 0 auto; padding: 16px; display: grid; gap: 16px; }
 .card { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 18px; box-shadow: var(--shadow); min-width: 0; }
 

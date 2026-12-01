@@ -2,9 +2,17 @@
 <html lang="de">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Handschrift-Generator</title>
   <meta name="description" content="Buchstaben einmal zeichnen, Text eingeben und als Handschrift-PDF herunterladen.">
+  <link rel="manifest" href="manifest.webmanifest">
+  <meta name="theme-color" content="#2f6fde">
+  <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Handschrift">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
@@ -16,6 +24,12 @@
       <a href="#section-settings">3 · Einstellungen</a>
     </nav>
   </header>
+
+  <div id="install-bar" class="install-bar" hidden>
+    <span id="install-text"></span>
+    <button type="button" id="btn-install" class="btn small primary" hidden>Installieren</button>
+    <button type="button" id="btn-install-close" class="icon-btn" aria-label="Hinweis schließen">×</button>
+  </div>
 
   <main>
     <!-- ============ 1. SCHRIFT ============ -->

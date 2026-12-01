@@ -18,6 +18,17 @@ async function saveBlob(blob, filename) {
     window.AndroidBridge.saveFile(await blobToBase64(blob), filename, blob.type || 'application/octet-stream');
     return;
   }
+  // Handy/Tablet: Teilen-Menü öffnen (z. B. direkt an Notability, GoodNotes, Dateien)
+  const file = new File([blob], filename, { type: blob.type || 'application/octet-stream' });
+  if (matchMedia('(pointer: coarse)').matches && navigator.canShare?.({ files: [file] })) {
+    try {
+      await navigator.share({ files: [file], title: filename });
+      return;
+    } catch (err) {
+      if (err.name === 'AbortError') return; // Nutzer hat abgebrochen
+      // z. B. NotAllowedError, wenn das Erstellen zu lange gedauert hat: normal herunterladen
+    }
+  }
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;

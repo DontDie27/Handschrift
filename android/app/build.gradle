@@ -8,7 +8,7 @@ def webRoot = rootProject.file('..')
 def webOut = layout.buildDirectory.dir('generated/webassets')
 def syncWebAssets = tasks.register('syncWebAssets', Sync) {
     from(webRoot) {
-        include 'index.html', 'css/**', 'js/**'
+        include 'index.html', 'css/**', 'js/**', 'icons/**', 'manifest.webmanifest'
     }
     into webOut.map { it.dir('www') }
 }

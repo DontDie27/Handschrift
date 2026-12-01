@@ -6,6 +6,7 @@ import { layoutDocument, renderPageToCanvas } from './renderer.js';
 import { exportPdf, exportPng, exportHandwriting, exportSamsungNotes } from './export.js';
 import { INK_SWATCHES } from './settings.js';
 import { toast } from './ui-toast.js';
+import { initPwa } from './pwa.js';
 
 const $ = (s) => document.querySelector(s);
 const SAMPLE_TEXT = `Liebe Grüße aus Hamburg!
@@ -174,4 +175,5 @@ initSettings($('#settings'));
 initText();
 initPreview();
 initBackup();
+initPwa();
 render();
