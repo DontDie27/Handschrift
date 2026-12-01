@@ -52,18 +52,9 @@ export function initPwa() {
   // Offline-Betrieb + Update-Hinweis
   if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
     const hadController = !!navigator.serviceWorker.controller; // erster Start: kein Neuladen nötig
-    navigator.serviceWorker.register('sw.js').then((reg) => {
-      const offer = (worker) => {
-        const go = confirm('Eine neue Version der App ist da. Jetzt neu laden?');
-        if (go) worker.postMessage('skipWaiting');
-      };
-      if (reg.waiting && navigator.serviceWorker.controller) offer(reg.waiting);
-      reg.addEventListener('updatefound', () => {
-        const w = reg.installing;
-        w?.addEventListener('statechange', () => {
-          if (w.state === 'installed' && navigator.serviceWorker.controller) offer(w);
-        });
-      });
+    navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then((reg) => {
+      // Bei jedem Öffnen nach Updates schauen; neue Versionen aktivieren sich selbst
+      reg.update().catch(() => {});
       let reloaded = false;
       navigator.serviceWorker.addEventListener('controllerchange', () => {
         if (reloaded || !hadController) return;
