@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Handschrift-Generator</title>
+  <meta name="description" content="Buchstaben einmal zeichnen, Text eingeben und als Handschrift-PDF herunterladen.">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand"><span class="brand-mark" aria-hidden="true">✎</span> Handschrift-Generator</div>
+    <nav class="topnav" aria-label="Abschnitte">
+      <a href="#section-letters">1 · Schrift</a>
+      <a href="#section-text">2 · Text</a>
+      <a href="#section-settings">3 · Einstellungen</a>
+    </nav>
+  </header>
+
+  <main>
+    <!-- ============ 1. SCHRIFT ============ -->
+    <section id="section-letters" class="card" aria-labelledby="h-letters">
+      <header class="step-head">
+        <span class="step-num">1</span>
+        <div>
+          <h2 id="h-letters">Deine Handschrift</h2>
+          <p>Zeichne jedes Zeichen einmal oder mehrmals. Mehrere Varianten wirken natürlicher.</p>
+        </div>
+      </header>
+
+      <div class="progress" aria-hidden="true"><div id="progress-bar"></div></div>
+      <p id="progress-text" class="muted small"></p>
+
+      <div id="group-tabs" class="tabs" role="tablist"></div>
+      <div id="letter-grid" class="letter-grid"></div>
+
+      <div class="draw-area">
+        <div class="pad-wrap">
+          <div class="pad-head">
+            <button type="button" id="btn-prev" class="icon-btn" aria-label="Vorheriges Zeichen">‹</button>
+            <span>Zeichen: <strong id="current-char">a</strong></span>
+            <button type="button" id="btn-next" class="icon-btn" aria-label="Nächstes Zeichen">›</button>
+          </div>
+          <canvas id="pad" aria-label="Zeichenfläche"></canvas>
+          <p id="edit-hint" class="edit-hint" hidden></p>
+        </div>
+
+        <div class="pad-side">
+          <p class="muted">Der Fuß des Zeichens sitzt auf der <strong class="accent">durchgezogenen Grundlinie</strong>. Kleinbuchstaben reichen bis zur mittleren gestrichelten Linie.</p>
+          <div class="btn-row">
+            <button type="button" id="btn-undo" class="btn" title="Rückgängig (Strg+Z)">↶ Zurück</button>
+            <button type="button" id="btn-eraser" class="btn" aria-pressed="false" title="Radierer: wischt einzelne Striche weg">Radierer</button>
+            <button type="button" id="btn-clear" class="btn" title="Löschen (Entf)">Löschen</button>
+            <button type="button" id="btn-save" class="btn primary" title="Speichern (Enter)">Speichern</button>
+          </div>
+          <div class="field field-range">
+            <label for="brush"><span>Stiftbreite</span><output id="brush-value"></output></label>
+            <input type="range" id="brush" min="3" max="24" step="1">
+          </div>
+          <label class="switch"><input type="checkbox" id="toggle-quick"> <span>Schnell-Modus: nach dem Speichern zum nächsten fehlenden Zeichen</span></label>
+          <label class="switch"><input type="checkbox" id="toggle-guide" checked> <span>Vorlage-Buchstabe anzeigen</span></label>
+          <p class="muted small">Tastatur: Enter speichern · Strg+Z zurück · Entf löschen · ← → Zeichen wechseln</p>
+
+          <h3 id="variants-title" class="small-title"></h3>
+          <div id="variants" class="variants"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ 2. TEXT + VORSCHAU ============ -->
+    <div class="workspace">
+      <div class="work-left">
+        <section id="section-text" class="card" aria-labelledby="h-text">
+          <header class="step-head">
+            <span class="step-num">2</span>
+            <div>
+              <h2 id="h-text">Text schreiben</h2>
+              <p>Text eingeben oder einfügen, zum Beispiel aus ChatGPT. Die Vorschau aktualisiert sich sofort.</p>
+            </div>
+          </header>
+          <textarea id="text" rows="10" dir="auto" placeholder="Gib hier deinen Text ein …"></textarea>
+          <div class="text-foot">
+            <div class="btn-row">
+              <button type="button" id="btn-sample" class="btn small">Beispieltext</button>
+              <button type="button" id="btn-clear-text" class="btn small">Leeren</button>
+            </div>
+            <span id="char-count" class="muted small"></span>
+          </div>
+          <div id="missing" class="missing" hidden>
+            <p class="small"><strong>Noch nicht gezeichnet</strong> (wird mit Ersatzschrift gezeigt, antippen zum Zeichnen):</p>
+            <div id="missing-list" class="chips"></div>
+          </div>
+        </section>
+
+        <!-- ============ 3. EINSTELLUNGEN ============ -->
+        <section id="section-settings" class="card" aria-labelledby="h-settings">
+          <header class="step-head">
+            <span class="step-num">3</span>
+            <div>
+              <h2 id="h-settings">Einstellungen</h2>
+              <p>Feinschliff für Abstände, Größe und Papier.</p>
+            </div>
+            <button type="button" id="btn-reset-settings" class="btn small">Standard</button>
+          </header>
+          <div id="settings" class="settings"></div>
+        </section>
+
+        <section class="card" aria-labelledby="h-backup">
+          <h2 id="h-backup" class="small-title">Handschrift sichern</h2>
+          <p class="muted small">Deine Buchstaben werden nur in diesem Browser gespeichert. Exportiere sie, um sie auf einem anderen Gerät zu nutzen.</p>
+          <div class="btn-row">
+            <button type="button" id="btn-export" class="btn small">Exportieren (.json)</button>
+            <button type="button" id="btn-import" class="btn small">Importieren</button>
+            <button type="button" id="btn-wipe" class="btn small danger">Alle löschen</button>
+          </div>
+          <input type="file" id="import-file" accept="application/json,.json" hidden>
+        </section>
+      </div>
+
+      <aside class="work-right" aria-label="Vorschau">
+        <div class="preview-card card">
+          <div class="preview-head">
+            <button type="button" id="btn-page-prev" class="icon-btn" aria-label="Vorherige Seite">‹</button>
+            <span id="page-info" class="small"></span>
+            <button type="button" id="btn-page-next" class="icon-btn" aria-label="Nächste Seite">›</button>
+            <button type="button" id="btn-shuffle" class="btn small" title="Zufälligkeit neu würfeln">🎲 Neu mischen</button>
+          </div>
+          <div class="preview-frame"><canvas id="preview"></canvas></div>
+          <div class="btn-row stretch">
+            <button type="button" id="btn-png" class="btn">PNG (Seite)</button>
+            <button type="button" id="btn-pdf" class="btn primary">PDF herunterladen</button>
+          </div>
+        </div>
+      </aside>
+    </div>
+  </main>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>

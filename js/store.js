@@ -1,0 +1,100 @@
+// Zentraler Zustand + Persistenz (localStorage) + einfacher Event-Bus.
+// Module hören mit on('glyphs' | 'settings' | 'text', fn) auf Änderungen.
+import { DEFAULT_SETTINGS } from './settings.js';
+
+const KEYS = { glyphs: 'hs.glyphs.v1', settings: 'hs.settings.v1', text: 'hs.text.v1' };
+
+function load(key, fallback) {
+  try {
+    const raw = localStorage.getItem(key);
+    return raw ? JSON.parse(raw) : fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+function persist(key, value) {
+  try {
+    localStorage.setItem(key, JSON.stringify(value));
+    return true;
+  } catch (err) {
+    console.warn('Speichern fehlgeschlagen', err);
+    emit('storage-error', err);
+    return false;
+  }
+}
+
+const listeners = new Map();
+export function on(event, fn) {
+  if (!listeners.has(event)) listeners.set(event, new Set());
+  listeners.get(event).add(fn);
+  return () => listeners.get(event).delete(fn);
+}
+export function emit(event, data) {
+  listeners.get(event)?.forEach((fn) => fn(data));
+}
+
+export const state = {
+  /** { [zeichen]: Variante[] }  Variante = { adv, strokes: [{ width, points: [[x, y, druck]] }] } */
+  glyphs: load(KEYS.glyphs, {}),
+  settings: { ...DEFAULT_SETTINGS, ...load(KEYS.settings, {}) },
+  text: load(KEYS.text, ''),
+};
+
+// ---- Glyphen ----
+function glyphsChanged() {
+  persist(KEYS.glyphs, state.glyphs);
+  emit('glyphs');
+}
+export function addVariant(ch, variant) {
+  (state.glyphs[ch] ||= []).push(variant);
+  glyphsChanged();
+}
+export function replaceVariant(ch, index, variant) {
+  state.glyphs[ch][index] = variant;
+  glyphsChanged();
+}
+export function removeVariant(ch, index) {
+  state.glyphs[ch].splice(index, 1);
+  if (!state.glyphs[ch].length) delete state.glyphs[ch];
+  glyphsChanged();
+}
+export function clearGlyphs() {
+  state.glyphs = {};
+  glyphsChanged();
+}
+export function importGlyphs(data, { merge = true } = {}) {
+  const incoming = data.glyphs ?? data;
+  if (typeof incoming !== 'object' || Array.isArray(incoming)) throw new Error('Ungültige Datei');
+  if (!merge) state.glyphs = {};
+  for (const [ch, variants] of Object.entries(incoming)) {
+    if (!Array.isArray(variants)) continue;
+    const ok = variants.filter((v) => v && Array.isArray(v.strokes) && typeof v.adv === 'number');
+    if (ok.length) (state.glyphs[ch] ||= []).push(...ok);
+  }
+  if (data.settings && typeof data.settings === 'object') {
+    state.settings = { ...state.settings, ...data.settings };
+    persist(KEYS.settings, state.settings);
+    emit('settings');
+  }
+  glyphsChanged();
+}
+
+// ---- Einstellungen ----
+export function setSetting(key, value) {
+  state.settings[key] = value;
+  persist(KEYS.settings, state.settings);
+  emit('settings', key);
+}
+export function resetSettings() {
+  state.settings = { ...DEFAULT_SETTINGS, seed: state.settings.seed };
+  persist(KEYS.settings, state.settings);
+  emit('settings');
+}
+
+// ---- Text ----
+export function setText(text) {
+  state.text = text;
+  persist(KEYS.text, text);
+  emit('text');
+}
