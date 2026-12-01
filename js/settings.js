@@ -42,6 +42,10 @@ export const SETTINGS_SCHEMA = [
   { group: 'Schrift', key: 'messiness', label: 'Unregelmäßigkeit', type: 'range', min: 0, max: 5, step: 0.5, format: levelLabel },
   { group: 'Schrift', key: 'variation', label: 'Varianten mischen', type: 'range', min: 0, max: 5, step: 1, format: levelLabel },
 
+  { group: 'Natürlichkeit', key: 'normalize', label: 'Grundlinie & Größe angleichen', type: 'range', min: 0, max: 1, step: 0.05, format: percent },
+  { group: 'Natürlichkeit', key: 'shapeJitter', label: 'Formen & Abstände variieren', type: 'range', min: 0, max: 5, step: 0.5, format: levelLabel },
+  { group: 'Natürlichkeit', key: 'baselineWave', label: 'Zeilen leicht wellen', type: 'range', min: 0, max: 5, step: 0.5, format: levelLabel },
+
   { group: 'Zeilen', key: 'lineSpacing', label: 'Zeilenabstand', type: 'range', min: 5, max: 20, step: 0.25, unit: 'mm' },
   { group: 'Zeilen', key: 'lineDrift', label: 'Schräge Zeilen', type: 'range', min: 0, max: 5, step: 0.5, format: levelLabel },
 
@@ -57,25 +61,63 @@ export const SETTINGS_SCHEMA = [
     options: Object.fromEntries(Object.entries(PAGE_FORMATS).map(([k, v]) => [k, v.label])) },
 ];
 
+/**
+ * Presets: setzen nur die Schrift-Werte (nicht Farbe, Papier, Format, Ränder).
+ * Neue Presets einfach hier ergänzen.
+ */
+export const PRESETS = [
+  {
+    id: 'personal',
+    label: 'Personal',
+    hint: 'Auf deine Handschrift abgestimmt: Buchstaben sitzen auf der Linie, gleich groß, enger und lebendiger.',
+    values: { letterSize: 12, letterSpacing: 0.1, wordSpacing: 2.4, messiness: 1.5, variation: 5, lineSpacing: 9, lineDrift: 0.5, marginJitter: 1, normalize: 0.85, shapeJitter: 2, baselineWave: 1.5 },
+  },
+  {
+    id: 'neat',
+    label: 'Ordentlich',
+    hint: 'Für Abgaben und Hausaufgaben: gleichmäßig, gerade Zeilen, gut lesbar.',
+    values: { letterSize: 11.5, letterSpacing: 0.25, wordSpacing: 2.6, messiness: 0.5, variation: 5, lineSpacing: 9, lineDrift: 0, marginJitter: 0.5, normalize: 1, shapeJitter: 1, baselineWave: 0.5 },
+  },
+  {
+    id: 'notes',
+    label: 'Schnelle Notizen',
+    hint: 'Kleiner, enger und lockerer, wie eilig mitgeschrieben.',
+    values: { letterSize: 10.5, letterSpacing: 0, wordSpacing: 2.1, messiness: 2.5, variation: 5, lineSpacing: 8, lineDrift: 1.5, marginJitter: 2, normalize: 0.6, shapeJitter: 3, baselineWave: 2.5 },
+  },
+  {
+    id: 'letter',
+    label: 'Brief',
+    hint: 'Größer und luftiger, mit ruhigem Zeilenbild.',
+    values: { letterSize: 13, letterSpacing: 0.3, wordSpacing: 3, messiness: 1, variation: 5, lineSpacing: 10.5, lineDrift: 0.5, marginJitter: 1, normalize: 0.9, shapeJitter: 1.5, baselineWave: 1 },
+  },
+  {
+    id: 'raw',
+    label: 'Unverändert',
+    hint: 'Buchstaben genau so, wie du sie gezeichnet hast, ohne Angleichung.',
+    values: { letterSize: 12, letterSpacing: 0.5, wordSpacing: 2.8, messiness: 2, variation: 4, lineSpacing: 9, lineDrift: 0, marginJitter: 1, normalize: 0, shapeJitter: 0, baselineWave: 0 },
+  },
+];
+
+export function matchingPreset(settings) {
+  return PRESETS.find((p) => Object.entries(p.values).every(([k, v]) => settings[k] === v))?.id ?? null;
+}
+
 export const DEFAULT_SETTINGS = {
   inkColor: '#1b2f8a',
-  letterSize: 12,
-  letterSpacing: 0.5,
-  wordSpacing: 2.8,
-  messiness: 2,
-  variation: 4,
-  lineSpacing: 9,
-  lineDrift: 0,
+  ...PRESETS[0].values,
   marginLeft: 20,
   marginRight: 15,
   marginTop: 25,
   marginBottom: 15,
-  marginJitter: 1,
   paper: 'lined',
   paperColor: '#ffffff',
   pageFormat: 'a4',
   seed: 1,
 };
+
+function percent(v) {
+  return v <= 0 ? 'aus' : `${Math.round(v * 100)} %`;
+}
 
 function levelLabel(v) {
   if (v <= 0) return 'aus';

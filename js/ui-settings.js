@@ -1,10 +1,37 @@
 // Abschnitt 3: Einstellungen, automatisch aus SETTINGS_SCHEMA erzeugt.
-import { SETTINGS_SCHEMA } from './settings.js';
-import { state, on, setSetting, resetSettings } from './store.js';
+import { SETTINGS_SCHEMA, PRESETS, matchingPreset } from './settings.js';
+import { state, on, setSetting, resetSettings, applyPreset } from './store.js';
 
 const fmtNum = (v) => Number(v).toLocaleString('de-DE', { maximumFractionDigits: 2 });
 
+function initPresets() {
+  const box = document.querySelector('#presets');
+  const hint = document.querySelector('#preset-hint');
+  const buttons = PRESETS.map((p) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'tab';
+    b.textContent = p.label;
+    b.title = p.hint;
+    b.addEventListener('click', () => applyPreset(p.values));
+    box.append(b);
+    return [p, b];
+  });
+  const sync = () => {
+    const active = matchingPreset(state.settings);
+    for (const [p, b] of buttons) {
+      b.classList.toggle('active', p.id === active);
+      b.setAttribute('aria-pressed', p.id === active);
+    }
+    const p = PRESETS.find((x) => x.id === active);
+    hint.textContent = p ? p.hint : 'Eigene Einstellungen (kein Preset aktiv).';
+  };
+  sync();
+  on('settings', sync);
+}
+
 export function initSettings(container) {
+  initPresets();
   const groups = [...new Set(SETTINGS_SCHEMA.map((f) => f.group))];
   const refreshers = [];
 

@@ -5,6 +5,7 @@
 import { PAGE_FORMATS } from './settings.js';
 import { mulberry32, centered } from './random.js';
 import { drawStroke } from './glyph.js';
+import { measureHandwriting, normalizeGlyph } from './naturalize.js';
 
 export const FALLBACK_FONT = '"Segoe Print", "Bradley Hand", "Comic Sans MS", cursive';
 const FALLBACK_SCALE = 0.5; // Schriftgröße der Ersatzschrift relativ zu em
@@ -21,7 +22,8 @@ function fallbackAdvance(ch) {
 
 /**
  * @returns {{ format, pages: { items: Item[] }[], missing: string[] }}
- * Item = { type: 'glyph'|'fallback', char, variant?, adv, x, y, rot, scale, em }  (x/y in mm, y = Grundlinie)
+ * Item = { type: 'glyph'|'fallback', char, variant?, adv, x, y, rot, scale, em,
+ *          ns, dy (Angleichung), xs, shear (Formvariation) }   (x/y in mm, y = Grundlinie)
  */
 export function layoutDocument(text, glyphs, s) {
   const rnd = mulberry32(s.seed);
@@ -35,8 +37,13 @@ export function layoutDocument(text, glyphs, s) {
   const pages = [];
   const missing = new Set();
   const lastVariant = {};
+  const metrics = measureHandwriting(glyphs);
+  const strength = s.normalize ?? 0;
+  const shapeJ = s.shapeJitter ?? 0;
+  const wave = s.baselineWave ?? 0;
   let page = null;
   let lineIdx = 0, x = 0, y = 0, lineStartX = 0, slope = 0, atLineStart = true;
+  let marginDrift = 0, wavePhase = 0, wavePeriod = 80;
 
   function newPage() {
     page = { items: [] };
@@ -47,9 +54,13 @@ export function layoutDocument(text, glyphs, s) {
     if (!page || s.marginTop + lineIdx * lineSpacing > format.h - s.marginBottom) newPage();
     y = s.marginTop + lineIdx * lineSpacing;
     lineIdx++;
-    lineStartX = s.marginLeft + n() * s.marginJitter;
+    // Rand driftet langsam statt von Zeile zu Zeile zu springen
+    marginDrift = Math.max(-1, Math.min(1, marginDrift * 0.7 + n() * 0.5));
+    lineStartX = s.marginLeft + marginDrift * s.marginJitter;
     x = lineStartX;
     slope = n() * s.lineDrift * 0.006;
+    wavePhase = rnd() * Math.PI * 2;
+    wavePeriod = 60 + rnd() * 70; // mm
     atLineStart = true;
   }
   function pick(ch) {
@@ -64,7 +75,10 @@ export function layoutDocument(text, glyphs, s) {
       if (idx === lastVariant[ch] && rnd() < 0.7) idx = (idx + 1) % vars.length;
     }
     lastVariant[ch] = idx;
-    return { type: 'glyph', char: ch, variant: idx, adv: vars[idx].adv };
+    const { ns, dy } = normalizeGlyph(ch, idx, metrics, strength);
+    const xs = 1 + n() * shapeJ * 0.03; // Breite leicht variieren
+    const shear = n() * shapeJ * 0.035; // Neigung leicht variieren
+    return { type: 'glyph', char: ch, variant: idx, adv: vars[idx].adv * ns * xs, ns, dy, xs, shear };
   }
   function width(items) {
     return items.reduce((sum, g) => sum + g.adv * em + s.letterSpacing, 0) - s.letterSpacing;
@@ -76,10 +90,11 @@ export function layoutDocument(text, glyphs, s) {
       em,
       scale,
       x: x + n() * mess * 0.08,
-      y: y + (x - lineStartX) * slope + n() * mess * 0.12,
+      y: y + (x - lineStartX) * slope + n() * mess * 0.12
+        + Math.sin(((x - lineStartX) / wavePeriod) * Math.PI * 2 + wavePhase) * wave * 0.12,
       rot: n() * mess * 0.02,
     });
-    x += g.adv * em * scale + s.letterSpacing;
+    x += g.adv * em * scale + s.letterSpacing + n() * shapeJ * 0.08;
     atLineStart = false;
   }
 
@@ -138,6 +153,30 @@ function paintPaper(ctx, s, format, k) {
 }
 
 /** Malt eine Seite. k = Pixel pro Millimeter. */
+/**
+ * Striche eines platzierten Zeichens in Pixeln (k = Pixel pro mm).
+ * Wird von der Seitendarstellung UND vom Samsung-Notes-Export genutzt,
+ * damit beide exakt gleich aussehen.
+ */
+export function itemStrokes(it, variant, k) {
+  const em = it.em * k;
+  const half = (it.adv * em) / 2;
+  const ns = it.ns ?? 1, dy = it.dy ?? 0, xs = it.xs ?? 1, shear = it.shear ?? 0;
+  const cos = Math.cos(it.rot), sin = Math.sin(it.rot);
+  const ox = it.x * k + half, oy = it.y * k;
+  return variant.strokes.map((st) => ({
+    width: st.width * em * it.scale * ns,
+    points: st.points.map(([x, y, p]) => {
+      const y1 = y * ns + dy;
+      const x1 = x * ns * xs - shear * y1;
+      const lx = (x1 * em - half) * it.scale;
+      const ly = y1 * em * it.scale;
+      return [ox + lx * cos - ly * sin, oy + lx * sin + ly * cos, p];
+    }),
+  }));
+}
+
+/** Malt eine Seite. k = Pixel pro Millimeter. */
 export function paintPage(ctx, doc, pageIndex, glyphs, s, k) {
   const { format } = doc;
   ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -150,6 +189,11 @@ export function paintPage(ctx, doc, pageIndex, glyphs, s, k) {
   ctx.lineJoin = 'round';
   ctx.textBaseline = 'alphabetic';
   for (const it of page.items) {
+    if (it.type === 'glyph') {
+      const variant = glyphs[it.char]?.[it.variant];
+      if (variant) for (const st of itemStrokes(it, variant, k)) drawStroke(ctx, st, 1);
+      continue;
+    }
     const emPx = it.em * k;
     const half = (it.adv * emPx) / 2;
     ctx.save();
@@ -157,13 +201,8 @@ export function paintPage(ctx, doc, pageIndex, glyphs, s, k) {
     ctx.rotate(it.rot);
     ctx.scale(it.scale, it.scale);
     ctx.translate(-half, 0);
-    if (it.type === 'glyph') {
-      const variant = glyphs[it.char]?.[it.variant];
-      if (variant) for (const st of variant.strokes) drawStroke(ctx, st, emPx);
-    } else {
-      ctx.font = `${emPx * FALLBACK_SCALE}px ${FALLBACK_FONT}`;
-      ctx.fillText(it.char, 0, 0);
-    }
+    ctx.font = `${emPx * FALLBACK_SCALE}px ${FALLBACK_FONT}`;
+    ctx.fillText(it.char, 0, 0);
     ctx.restore();
   }
 }

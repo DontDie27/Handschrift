@@ -12,6 +12,7 @@
 //   + nach dem ZIP-Ende eine zweite Kopie von end_tag.bin
 
 import { PAGE_FORMATS } from './settings.js';
+import { itemStrokes } from './renderer.js';
 
 const NOTE_TEMPLATE_B64 =
   'BwMAAAQIAAAABICODACgDwAAAAABAAAA+sByA6tABgAOhDMFq0AGAKAFAADoDwAAAAAAACAAAACgDwAAVQEAAGkAAAAAAAAAAAACvwEEAAAAAKAPAAAkADIzZmExNmM4LWE0ODAtMTFmMC05MWIyLTkzYmFkMWQ2NzhmYS3BcgOrQAYAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAEIAAAAGABsAAAABAAEMAAAAAAQAAAAAAAAAABMAAAABAAIAAAD/AAAAAAAAAAAAAAAADAAAAAAAAAAAAAAAAAAAAJsAAAAHAD4AAAABBAQBAAAABAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWQAAAA4AAABUAGgAaQBzAEkAcwBUAGgAZQBUAGkAdABsAGUAAAAAAAEAAAAUAAYAAAAAAAAAAQAAAAAAAAAAAAAAAABwQQAAAAAAAHBBAAAAAAAAAAAAAAAAAAAADwAAAAIAAAAAAAEAAgAAbgEAAGkAAAAAAAAAAAACvwEEAAAAAKAPAAAkADIzZmExZGJjLWE0ODAtMTFmMC1iNTEyLWM3OTg5MWI5YzJhZZnBcgOrQAYAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAEIAAAAGABsAAAABAAEMAAAAAAQAAAAAAAAAABMAAAABAAIAAAD/AAAAAAAAAAAAAAAADAAAAAAAAAAAAAAAAAAAALQAAAAHAD4AAAABBAQBIAAABAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAcQAAAAAAAAACAAAAGAADAAAAAAAAAAAAAAABAAAAAACIQQAAAAAYAAEAAAAAAAAAAAAAAAEAAAAlJSX/AAAAAAEAAAAUAAMAAAAAAAAAAQAAAAAAAAAAAAAAAACAQQAAIEEAAIBBAAAgQQAAAAAAAAAAAAAAAg8AAAACAAAAAAABAAIAAAAAAAD/////AAAAAAAAAACGAAAAAgABAAAACQAxADgAOwAwADsAMQAwADAAOwAAAAAAMwBjAG8AbQAuAHMAYQBtAHMAdQBuAGcALgBhAG4AZAByAG8AaQBkAC4AcwBkAGsALgBwAGUAbgAuAHAAZQBuAC4AcAByAGUAbABvAGEAZAAuAEYAbwB1AG4AdABhAGkAbgBQAGUAbgAAAAAAngAAADMAYwBvAG0ALgBzAGEAbQBzAHUAbgBnAC4AYQBuAGQAcgBvAGkAZAAuAHMAZABrAC4AcABlAG4ALgBwAGUAbgAuAHAAcgBlAGwAbwBhAGQALgBGAG8AdQBuAHQAYQBpAG4AUABlAG4AMzMjQf9fM/8BAAAAAAAAAAAAHgAAAAEAAAAAAAAAAAAAAA8PY0PNzEw/AACAPwAAEAACAAAAAgAAAJHWp35n4kLhiafR7NWglCmDkfibnuy3jJN5CKjgEcf/';
@@ -95,8 +96,8 @@ function hexToBGRA(hex) {
 // ---------------------------------------------------------------- Geometrie
 
 /**
- * Wandelt das Layout (mm) in Striche mit Seitenkoordinaten um.
- * Gleiche Transformation wie paintPage() in renderer.js.
+ * Wandelt das Layout (mm) in Striche mit Seitenkoordinaten um
+ * (gleiche Transformation wie die Seitendarstellung, siehe itemStrokes).
  */
 function pageStrokes(page, glyphs, k) {
   const out = [];
@@ -104,18 +105,7 @@ function pageStrokes(page, glyphs, k) {
     if (it.type !== 'glyph') continue;
     const variant = glyphs[it.char]?.[it.variant];
     if (!variant) continue;
-    const em = it.em * k;
-    const half = (it.adv * em) / 2;
-    const cos = Math.cos(it.rot), sin = Math.sin(it.rot);
-    const ox = it.x * k + half, oy = it.y * k;
-    for (const st of variant.strokes) {
-      const pts = st.points.map(([x, y, p]) => {
-        const lx = (x * em - half) * it.scale;
-        const ly = y * em * it.scale;
-        return [ox + lx * cos - ly * sin, oy + lx * sin + ly * cos, p ?? 0.5];
-      });
-      if (pts.length) out.push({ points: pts, width: st.width * em * it.scale });
-    }
+    for (const st of itemStrokes(it, variant, k)) if (st.points.length) out.push(st);
   }
   return out;
 }

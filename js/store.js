@@ -86,6 +86,11 @@ export function setSetting(key, value) {
   persist(KEYS.settings, state.settings);
   emit('settings', key);
 }
+export function applyPreset(values) {
+  state.settings = { ...state.settings, ...values };
+  persist(KEYS.settings, state.settings);
+  emit('settings');
+}
 export function resetSettings() {
   state.settings = { ...DEFAULT_SETTINGS, seed: state.settings.seed };
   persist(KEYS.settings, state.settings);

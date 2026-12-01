@@ -33,6 +33,19 @@ python3 -m http.server 8000     # oder: npx serve .
    Vorschau, PNG (300 dpi) und PDF (~200 dpi, eigener PDF-Schreiber) nutzen dieselbe Funktion.
    Fehlende Zeichen erscheinen in einer Ersatzschrift und werden als Chips angezeigt.
 
+## Natürlicheres Schriftbild und Presets (`js/naturalize.js`)
+
+Weil jeder Buchstabe einzeln im Kasten gezeichnet wird, sitzt er mal zu hoch oder zu
+tief und ist mal zu groß oder zu klein. `naturalize.js` misst die typischen Maße
+der eigenen Handschrift (Median von x-Höhe, Oberlängen und Großbuchstaben) und
+gleicht jeden Buchstaben zu einem einstellbaren Anteil an: Fuß auf die Grundlinie,
+Unterlängen am Kopf ausgerichtet, Größe auf das typische Maß. Dazu kommen leichte
+Form- und Abstandsvariation, eine sanfte Wellung der Grundlinie und ein Rand, der
+langsam driftet statt zu springen.
+
+Presets (`PRESETS` in `settings.js`): **Personal**, Ordentlich, Schnelle Notizen,
+Brief, Unverändert. Sie setzen nur Schriftwerte, nicht Farbe, Papier oder Ränder.
+
 ## Dateistruktur
 
 | Datei | Aufgabe |
@@ -44,6 +57,7 @@ python3 -m http.server 8000     # oder: npx serve .
 | `js/alphabet.js` | Zeichensätze (Tabs im Schrift-Bereich) |
 | `js/ui-letters.js` | Schrift-Bereich: Raster, Zeichenfläche, Varianten, Schnell-Modus |
 | `js/drawing.js` | Zeichenfläche (Pointer Events, Stiftdruck, Radierer) |
+| `js/naturalize.js` | Angleichung von Grundlinie und Größe aus den eigenen Maßen |
 | `js/glyph.js` | Geometrie: Hilfslinien, Normalisierung, Strich-Rendering |
 | `js/renderer.js` | Layout (Text → Positionen) und Seitenrendering |
 | `js/export.js` | PDF, PNG, Handschrift als JSON |
