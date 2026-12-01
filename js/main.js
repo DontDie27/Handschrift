@@ -3,7 +3,8 @@ import { state, on, setText, setSetting, clearGlyphs, importGlyphs } from './sto
 import { initLetters, selectChar } from './ui-letters.js';
 import { initSettings } from './ui-settings.js';
 import { layoutDocument, renderPageToCanvas } from './renderer.js';
-import { exportPdf, exportPng, exportHandwriting } from './export.js';
+import { exportPdf, exportPng, exportHandwriting, exportSamsungNotes } from './export.js';
+import { INK_SWATCHES } from './settings.js';
 import { toast } from './ui-toast.js';
 
 const $ = (s) => document.querySelector(s);
@@ -84,10 +85,56 @@ function initPreview() {
       toast(err.message, { error: true });
     } finally {
       btn.disabled = false;
-      btn.textContent = 'PDF herunterladen';
+      btn.textContent = 'PDF';
     }
   });
+  $('#btn-sdocx').addEventListener('click', async (e) => {
+    const btn = e.currentTarget;
+    render();
+    if (doc.missing.length) {
+      const ok = confirm(`Diese Zeichen sind noch nicht gezeichnet und fehlen in der Samsung-Notes-Datei: ${doc.missing.join(' ')}\n\nTrotzdem exportieren?`);
+      if (!ok) return;
+    }
+    btn.disabled = true;
+    try {
+      const r = await exportSamsungNotes(doc, state.glyphs, state.settings);
+      toast(`Samsung-Notes-Datei erstellt (${r.strokeCount} Striche)`);
+    } catch (err) {
+      toast(err.message, { error: true });
+    } finally {
+      btn.disabled = false;
+    }
+  });
+  initExportSwatches();
   new ResizeObserver(() => scheduleRender(60)).observe($('#preview').parentElement);
+}
+
+function initExportSwatches() {
+  const box = $('#export-swatches');
+  const buttons = INK_SWATCHES.map(([color, name]) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'swatch';
+    b.style.setProperty('--c', color);
+    b.title = name;
+    b.setAttribute('aria-label', name);
+    b.dataset.color = color;
+    b.addEventListener('click', () => setSetting('inkColor', color));
+    return b;
+  });
+  const custom = document.createElement('input');
+  custom.type = 'color';
+  custom.className = 'swatch-custom';
+  custom.title = 'Eigene Farbe';
+  custom.setAttribute('aria-label', 'Eigene Farbe');
+  custom.addEventListener('input', () => setSetting('inkColor', custom.value));
+  box.append(...buttons, custom);
+  const sync = () => {
+    custom.value = state.settings.inkColor;
+    buttons.forEach((b) => b.setAttribute('aria-pressed', b.dataset.color === state.settings.inkColor));
+  };
+  sync();
+  on('settings', sync);
 }
 
 function initBackup() {

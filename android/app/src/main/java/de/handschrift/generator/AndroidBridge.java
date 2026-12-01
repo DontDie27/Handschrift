@@ -25,6 +25,8 @@ import java.io.OutputStream;
  */
 public class AndroidBridge {
 
+    private static final String SAMSUNG_NOTES = "com.samsung.android.app.notes";
+
     private final MainActivity activity;
 
     AndroidBridge(MainActivity activity) {
@@ -85,16 +87,7 @@ public class AndroidBridge {
         new AlertDialog.Builder(activity)
                 .setTitle("Datei erstellt")
                 .setMessage(msg)
-                .setPositiveButton("Öffnen", (d, w) -> {
-                    Intent i = new Intent(Intent.ACTION_VIEW);
-                    i.setDataAndType(uri, mime);
-                    i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
-                    try {
-                        activity.startActivity(i);
-                    } catch (Exception e) {
-                        Toast.makeText(activity, "Keine App zum Öffnen gefunden", Toast.LENGTH_SHORT).show();
-                    }
-                })
+                .setPositiveButton(name.endsWith(".sdocx") ? "In Samsung Notes öffnen" : "Öffnen", (d, w) -> open(uri, name, mime))
                 .setNeutralButton("Teilen", (d, w) -> {
                     Intent i = new Intent(Intent.ACTION_SEND);
                     i.setType(mime);
@@ -104,6 +97,35 @@ public class AndroidBridge {
                 })
                 .setNegativeButton("OK", null)
                 .show();
+    }
+
+    private void open(Uri uri, String name, String mime) {
+        Intent i = new Intent(Intent.ACTION_VIEW);
+        i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        if (name.endsWith(".sdocx")) {
+            // Direkt an Samsung Notes geben, sonst Auswahl aller Apps
+            i.setDataAndType(uri, "application/octet-stream");
+            i.setPackage(SAMSUNG_NOTES);
+            try {
+                activity.startActivity(i);
+                return;
+            } catch (Exception ignored) {
+                i.setPackage(null);
+            }
+            i.setDataAndType(uri, "*/*");
+            try {
+                activity.startActivity(Intent.createChooser(i, "Öffnen mit"));
+            } catch (Exception e) {
+                Toast.makeText(activity, "Samsung Notes nicht gefunden. Datei liegt in Download/Handschrift.", Toast.LENGTH_LONG).show();
+            }
+            return;
+        }
+        i.setDataAndType(uri, mime);
+        try {
+            activity.startActivity(i);
+        } catch (Exception e) {
+            Toast.makeText(activity, "Keine App zum Öffnen gefunden", Toast.LENGTH_SHORT).show();
+        }
     }
 
     private static String sanitize(String name) {

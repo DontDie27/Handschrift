@@ -1,5 +1,6 @@
 // Export: PDF (jsPDF, wird erst bei Bedarf geladen), PNG, Handschrift als JSON.
 import { renderPageToCanvas } from './renderer.js';
+import { buildSdocx } from './sdocx.js';
 
 // Lokal mitgeliefert (vendor/), damit es auch offline funktioniert.
 const JSPDF_URL = new URL('../vendor/jspdf.umd.min.js', import.meta.url).href;
@@ -65,6 +66,14 @@ export async function exportPng(doc, pageIndex, glyphs, settings) {
   const canvas = renderPageToCanvas(doc, pageIndex, glyphs, settings, 300 / 25.4);
   const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/png'));
   await saveBlob(blob, `handschrift-seite-${pageIndex + 1}.png`);
+}
+
+/** Samsung Notes: echte Stiftstriche, in Samsung Notes einzeln radierbar. */
+export async function exportSamsungNotes(doc, glyphs, settings) {
+  const result = await buildSdocx(doc, glyphs, settings);
+  if (!result.strokeCount) throw new Error('Keine gezeichneten Buchstaben im Text');
+  await saveBlob(new Blob([result.bytes], { type: 'application/octet-stream' }), 'Handschrift.sdocx');
+  return result;
 }
 
 export function exportHandwriting(glyphs, settings) {

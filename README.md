@@ -65,6 +65,23 @@ python3 -m http.server 8000     # oder: npx serve .
 - **Konten / Cloud-Sync:** `store.js` ist die einzige Stelle mit Persistenz. Dort
   `load` und `persist` gegen eine API austauschen.
 
+## Samsung Notes: radierbare Handschrift (`js/sdocx.js`)
+
+„Für Samsung Notes (radierbar)“ erzeugt eine echte Samsung-Notes-Datei (`.sdocx`).
+Jeder Strich eines Buchstabens wird als eigener Stiftstrich (Füller) gespeichert. In
+Samsung Notes lässt er sich also mit dem Radierer einzeln entfernen, verschieben
+oder umfärben, als hättest du selbst geschrieben. Die Schriftfarbe kommt aus den
+Einstellungen. Noch nicht gezeichnete Zeichen fehlen in der Datei, weil es für sie
+keine Striche gibt.
+
+Das `.sdocx`-Format ist nicht offiziell dokumentiert. Die Umsetzung folgt der
+öffentlichen Reverse-Engineering-Dokumentation von
+[twangodev/sdocx](https://github.com/twangodev/sdocx) und
+[bxff/samsung-notes-format](https://github.com/bxff/samsung-notes-format) (MIT,
+daraus stammen die Vorlagen für `note.note` und `end_tag.bin`). Alle Prüfsummen
+(Notiz-, Seiten-, Ebenen- und Objekt-Hashes) werden neu berechnet. Geprüft wird mit
+dem unabhängigen Parser `@twango/sdocx` und einer Hash-Kontrolle nach Spezifikation.
+
 ## Android-App (APK)
 
 `android/` ist ein natives Android-Projekt (Java, minSdk 26 = Android 8, targetSdk 35).
