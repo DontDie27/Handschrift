@@ -7,6 +7,7 @@ import { toast } from './ui-toast.js';
 
 const $ = (s) => document.querySelector(s);
 const BRUSH_KEY = 'hs.brush.v1';
+const PAD_SIZE_KEY = 'hs.padsize.v1';
 
 let currentChar = 'a';
 let activeGroup = 'lower';
@@ -47,6 +48,19 @@ export function initLetters() {
     brush = Number(brushInput.value);
     $('#brush-value').textContent = brush;
     localStorage.setItem(BRUSH_KEY, brush);
+  });
+
+  // Größe des Zeichenkastens (nur Anzeige, gespeichert wird größenunabhängig)
+  const sizeInput = $('#pad-size');
+  const applySize = (v) => {
+    $('#section-letters').style.setProperty('--pad-size', `${v}px`);
+    $('#pad-size-value').textContent = `${v} px`;
+  };
+  sizeInput.value = Number(localStorage.getItem(PAD_SIZE_KEY)) || 340;
+  applySize(sizeInput.value);
+  sizeInput.addEventListener('input', () => {
+    applySize(sizeInput.value);
+    localStorage.setItem(PAD_SIZE_KEY, sizeInput.value);
   });
 
   document.addEventListener('keydown', onKey);

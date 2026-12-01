@@ -118,8 +118,8 @@ main { max-width: 1240px; margin: 0 auto; padding: 16px; display: grid; gap: 16p
 }
 
 /* ---------- Zeichenfläche ---------- */
-.draw-area { display: grid; grid-template-columns: minmax(0, 360px) 1fr; gap: 20px; margin-top: 18px; }
-.pad-wrap { display: grid; gap: .5rem; }
+.draw-area { display: flex; flex-wrap: wrap; gap: 20px; margin-top: 18px; align-items: flex-start; justify-content: center; }
+.pad-wrap { display: grid; gap: .5rem; flex: 0 0 auto; width: min(var(--pad-size, 340px), 100%); }
 .pad-head { display: flex; align-items: center; justify-content: space-between; }
 .pad-head strong { font: 1.4rem Georgia, serif; }
 #pad {
@@ -127,7 +127,7 @@ main { max-width: 1240px; margin: 0 auto; padding: 16px; display: grid; gap: 16p
   background: var(--pad-bg); touch-action: none; cursor: crosshair; --guide: var(--guide); --baseline: var(--baseline);
 }
 .edit-hint { font-size: .85rem; color: var(--accent); text-align: center; }
-.pad-side { display: grid; gap: .8rem; align-content: start; }
+.pad-side { display: grid; gap: .8rem; align-content: start; flex: 1 1 280px; min-width: 0; }
 .switch { display: flex; gap: .5rem; align-items: flex-start; font-size: .9rem; cursor: pointer; }
 .switch input { margin-top: .25rem; accent-color: var(--accent); }
 .variants { display: flex; flex-wrap: wrap; gap: 8px; }
@@ -197,7 +197,6 @@ textarea {
   #section-text { order: -2; }
 }
 @media (max-width: 640px) {
-  .draw-area { grid-template-columns: 1fr; }
   .topnav { margin-left: 0; }
   .card { padding: 14px; }
 }
