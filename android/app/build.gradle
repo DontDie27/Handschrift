@@ -8,7 +8,7 @@ def webRoot = rootProject.file('..')
 def webOut = layout.buildDirectory.dir('generated/webassets')
 def syncWebAssets = tasks.register('syncWebAssets', Sync) {
     from(webRoot) {
-        include 'index.html', 'css/**', 'js/**', 'icons/**', 'manifest.webmanifest'
+        include 'index.html', 'css/**', 'js/**', 'icons/**', 'manifest.webmanifest', 'vendor/**'
     }
     into webOut.map { it.dir('www') }
 }
@@ -27,8 +27,8 @@ android {
         applicationId 'de.handschrift.generator'
         minSdk 26
         targetSdk 35
-        versionCode 8
-        versionName '1.7.0'
+        versionCode 9
+        versionName '1.8.0'
     }
 
     signingConfigs {

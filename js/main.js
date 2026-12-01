@@ -7,6 +7,7 @@ import { exportPdf, exportPng, exportHandwriting, exportSamsungNotes, exportNota
 import { INK_SWATCHES } from './settings.js';
 import { toast } from './ui-toast.js';
 import { initPwa } from './pwa.js';
+import { initScan } from './ui-scan.js';
 
 const $ = (s) => document.querySelector(s);
 const SAMPLE_TEXT = `Liebe Grüße aus Hamburg!
@@ -193,4 +194,5 @@ initText();
 initPreview();
 initBackup();
 initPwa();
+initScan();
 render();

@@ -101,6 +101,17 @@ main { max-width: 1240px; margin: 0 auto; padding: 16px; display: grid; gap: 16p
 .icon-btn:disabled { opacity: .35; cursor: default; }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
+/* ---------- Scannen ---------- */
+.scan-box { border: 1px solid var(--line); border-radius: 12px; padding: .6rem .9rem; margin-bottom: 1rem; background: var(--accent-soft); }
+.scan-box summary { cursor: pointer; }
+.scan-steps { margin: .6rem 0; padding-left: 1.3rem; display: grid; gap: .5rem; }
+.scan-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(64px, 1fr)); gap: 6px; margin: .6rem 0; }
+.scan-item { position: relative; display: grid; justify-items: center; border: 1px solid var(--line); border-radius: 10px; background: var(--pad-bg); padding: 4px; cursor: pointer; }
+.scan-item canvas { width: 56px; height: 56px; }
+.scan-item span { font: .8rem Georgia, serif; color: var(--muted); }
+.scan-item input { position: absolute; top: 4px; left: 4px; accent-color: var(--accent); }
+.scan-item:has(input:not(:checked)) { opacity: .4; }
+
 /* ---------- Fortschritt / Tabs / Raster ---------- */
 .progress { height: 6px; border-radius: 3px; background: var(--line); overflow: hidden; }
 #progress-bar { height: 100%; width: 0; background: var(--accent); transition: width .3s; }

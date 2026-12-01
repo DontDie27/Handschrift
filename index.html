@@ -42,6 +42,25 @@
         </div>
       </header>
 
+      <details class="scan-box" id="scan-box">
+        <summary><strong>Handschrift scannen</strong> <span class="muted small">statt jeden Buchstaben einzeln zu zeichnen</span></summary>
+        <ol class="small scan-steps">
+          <li><button type="button" id="btn-scan-template" class="btn small">Vorlage herunterladen (PDF)</button></li>
+          <li>Ausfüllen: ausdrucken und mit dunklem Stift schreiben, oder die PDF in Samsung Notes, Notability oder GoodNotes öffnen und darauf schreiben.</li>
+          <li><button type="button" id="btn-scan-upload" class="btn small primary">Ausgefüllte Vorlage hochladen</button> <span class="muted">Foto, Bild oder PDF</span></li>
+        </ol>
+        <input type="file" id="scan-file" accept="image/*,application/pdf,.pdf" hidden>
+        <p id="scan-status" class="small" role="status"></p>
+        <div id="scan-result" hidden>
+          <div id="scan-grid" class="scan-grid"></div>
+          <label class="switch"><input type="checkbox" id="scan-replace"> <span>Bisher gezeichnete Varianten dieser Zeichen ersetzen (sonst als zusätzliche Variante hinzufügen)</span></label>
+          <div class="btn-row">
+            <button type="button" id="btn-scan-apply" class="btn primary">Ausgewählte übernehmen</button>
+            <button type="button" id="btn-scan-cancel" class="btn">Verwerfen</button>
+          </div>
+        </div>
+      </details>
+
       <div class="progress" aria-hidden="true"><div id="progress-bar"></div></div>
       <p id="progress-text" class="muted small"></p>
 

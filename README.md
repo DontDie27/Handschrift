@@ -66,6 +66,17 @@ der Handschrift-Sicherung (.json) enthalten.
 Fertige Presets (`PRESETS` in `settings.js`): **Personal**, Ordentlich, Schnelle Notizen,
 Brief, Unverändert. Sie setzen nur Schriftwerte, nicht Farbe, Papier oder Ränder.
 
+## Handschrift scannen (`js/scan.js`, `js/scan-template.js`)
+
+Statt jeden Buchstaben einzeln zu zeichnen: Vorlage (PDF, A4, 10 × 10 Kästchen mit
+Ecken-Markierungen) herunterladen, ausfüllen (Papier oder Notiz-App), als Foto, Bild
+oder PDF hochladen. Die Erkennung findet die vier Markierungen (auch auf schrägen
+Fotos, per Homographie), schneidet jedes Schreibfeld aus, trennt Tinte vom
+hellgrauen Vordruck, dünnt sie auf die Mittellinie aus (Zhang-Suen) und verfolgt das
+Skelett zu echten Stiftstrichen mit gemessener Strichbreite. Dadurch bleiben die
+Buchstaben auch in Samsung Notes und Notability radierbar. PDFs rendert pdf.js
+(Apache 2.0, `vendor/pdfjs/`, wird nur beim Scannen einer PDF geladen).
+
 ## Dateistruktur
 
 | Datei | Aufgabe |

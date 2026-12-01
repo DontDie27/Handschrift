@@ -56,6 +56,11 @@ export function replaceVariant(ch, index, variant) {
   state.glyphs[ch][index] = variant;
   glyphsChanged();
 }
+/** Mehrere Zeichen auf einmal ersetzen (Scan): Map<Zeichen, Variante[]> */
+export function replaceAllVariants(byChar) {
+  for (const [ch, variants] of byChar) state.glyphs[ch] = [...variants];
+  glyphsChanged();
+}
 export function removeVariant(ch, index) {
   state.glyphs[ch].splice(index, 1);
   if (!state.glyphs[ch].length) delete state.glyphs[ch];

@@ -73,6 +73,29 @@ function pdfDate(d = new Date()) {
   return `D:${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}`;
 }
 
+/** Einfache PDF aus Canvas-Seiten (z. B. die Scan-Vorlage). */
+export async function canvasesToPdf(canvases, wMm, hMm) {
+  const pdf = new PdfBuilder();
+  const catalog = pdf.reserve();
+  const pagesObj = pdf.reserve();
+  const info = pdf.reserve();
+  const wPt = +(wMm * PT_PER_MM).toFixed(2), hPt = +(hMm * PT_PER_MM).toFixed(2);
+  const kids = [];
+  for (const canvas of canvases) {
+    const img = pdf.reserve();
+    pdf.object(img, `/Type/XObject/Subtype/Image/Width ${canvas.width}/Height ${canvas.height}/ColorSpace/DeviceRGB/BitsPerComponent 8/Filter/DCTDecode`, await canvasJpeg(canvas));
+    const content = pdf.reserve();
+    pdf.object(content, '', enc.encode(`q\n${wPt} 0 0 ${hPt} 0 0 cm\n/Im1 Do\nQ\n`));
+    const page = pdf.reserve();
+    pdf.object(page, `/Type/Page/Parent ${pagesObj} 0 R/MediaBox[0 0 ${wPt} ${hPt}]/Resources<</XObject<</Im1 ${img} 0 R>>>>/Contents ${content} 0 R`);
+    kids.push(`${page} 0 R`);
+  }
+  pdf.object(pagesObj, `/Type/Pages/Count ${kids.length}/Kids[${kids.join(' ')}]`);
+  pdf.object(catalog, `/Type/Catalog/Pages ${pagesObj} 0 R`);
+  pdf.object(info, `/Creator(Handschrift-Generator)/Title(Handschrift-Vorlage)/CreationDate(${pdfDate()})`);
+  return pdf.finish(catalog, info);
+}
+
 /**
  * @returns {Promise<{ bytes: Uint8Array, strokeCount: number, samsung: boolean }>}
  */

@@ -1,7 +1,8 @@
 // Export: PDF (Samsung-Notes-kompatibel), Samsung-Notes-Datei, PNG, Handschrift als JSON.
 import { renderPageToCanvas } from './renderer.js';
 import { buildSdocx } from './sdocx.js';
-import { buildCompatiblePdf } from './pdf-writer.js';
+import { buildCompatiblePdf, canvasesToPdf } from './pdf-writer.js';
+import { SHEET, drawTemplate } from './scan-template.js';
 import { buildNotability } from './notability.js';
 
 function blobToBase64(blob) {
@@ -69,6 +70,17 @@ export async function exportNotability(doc, glyphs, settings) {
   if (!result.strokeCount) throw new Error('Keine gezeichneten Buchstaben im Text');
   await saveBlob(new Blob([result.bytes], { type: 'application/octet-stream' }), `${name}.note`);
   return result;
+}
+
+/** Leere Scan-Vorlage als PDF (zum Drucken oder Beschreiben in einer Notiz-App). */
+export async function exportScanTemplate() {
+  const k = 12; // ≈ 300 dpi
+  const c = document.createElement('canvas');
+  c.width = Math.round(SHEET.w * k);
+  c.height = Math.round(SHEET.h * k);
+  drawTemplate(c.getContext('2d'), k);
+  const bytes = await canvasesToPdf([c], SHEET.w, SHEET.h);
+  await saveBlob(new Blob([bytes], { type: 'application/pdf' }), 'Handschrift-Vorlage.pdf');
 }
 
 export function exportHandwriting(glyphs, settings, presets = []) {
