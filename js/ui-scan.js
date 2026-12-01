@@ -1,6 +1,7 @@
 // Bereich „Handschrift scannen“: Vorlage herunterladen, ausgefüllte Vorlage hochladen,
 // erkannte Zeichen prüfen und übernehmen.
 import { scanFile } from './scan.js';
+import { scanText } from './text-scan.js';
 import { exportScanTemplate } from './export.js';
 import { state, addVariant, replaceAllVariants } from './store.js';
 import { drawThumb } from './glyph.js';
@@ -10,6 +11,9 @@ const $ = (s) => document.querySelector(s);
 let result = null;
 
 export function initScan() {
+  // Aufgeklappt nur, solange noch kaum Buchstaben vorhanden sind
+  if (Object.keys(state.glyphs).length >= 10) $('#scan-box').open = false;
+
   const tplBtn = $('#btn-scan-template');
   tplBtn.addEventListener('click', async () => {
     tplBtn.disabled = true;
@@ -23,6 +27,44 @@ export function initScan() {
     input.value = '';
     if (file) await runScan(file);
   });
+  // Text-Scan
+  const tInput = $('#textscan-file');
+  let tFile = null;
+  $('#btn-textscan-file').addEventListener('click', () => tInput.click());
+  tInput.addEventListener('change', () => {
+    tFile = tInput.files[0] ?? tFile;
+    tInput.value = '';
+    $('#textscan-filename').textContent = tFile ? tFile.name : '';
+  });
+  $('#btn-textscan').addEventListener('click', async (e) => {
+    const btn = e.currentTarget;
+    const transcript = $('#textscan-transcript').value;
+    if (!tFile) { toast('Bitte zuerst ein Foto, Bild oder PDF wählen', { error: true }); return; }
+    if (!transcript.trim()) { toast('Bitte abtippen, was im Bild steht', { error: true }); $('#textscan-transcript').focus(); return; }
+    const status = $('#scan-status');
+    btn.disabled = true;
+    $('#scan-result').hidden = true;
+    status.textContent = 'Wird erkannt …';
+    try {
+      const r = await scanText(tFile, transcript, (p) => (status.textContent = `Wird erkannt … ${Math.round(p * 100)} %`));
+      const st = r.stats;
+      if (!r.found.length) {
+        status.textContent = `Keine Buchstaben sicher zuordnen können (${st.lines} Zeilen gefunden). Stimmt der abgetippte Text genau mit dem Bild überein?`;
+        return;
+      }
+      result = r;
+      status.textContent = `${st.matched} von ${st.chars} Buchstaben zugeordnet (${st.wordsMatched} von ${st.words} Wörtern), ${st.distinct} verschiedene Zeichen. `
+        + (st.wordsMatched < st.words ? 'Unsichere Wörter (z. B. zusammenhängende Buchstaben) wurden ausgelassen. ' : '')
+        + 'Bitte prüfen und übernehmen.';
+      showResult();
+    } catch (err) {
+      console.error(err);
+      status.textContent = `Fehler: ${err.message}`;
+    } finally {
+      btn.disabled = false;
+    }
+  });
+
   $('#btn-scan-apply').addEventListener('click', apply);
   $('#btn-scan-cancel').addEventListener('click', () => { result = null; $('#scan-result').hidden = true; });
 }

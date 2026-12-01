@@ -8,6 +8,7 @@
 //     Strichbreite per Distanztransformation messen → echte Stiftstriche (radierbar)
 import { SHEET, SHEET_CHARS, boxOrigin } from './scan-template.js';
 import { PAD, normalizeStrokes } from './glyph.js';
+import { maskToPaths } from './vectorize.js';
 
 const S = 160; // Abtastauflösung pro Schreibfeld
 const WORK_MAX = 1400; // Kantenlänge für die Markersuche
@@ -60,7 +61,7 @@ async function loadPdf(file) {
   return pages;
 }
 
-function grayOf(canvas) {
+export function grayOf(canvas) {
   const { width: w, height: h } = canvas;
   const d = canvas.getContext('2d', { willReadFrequently: true }).getImageData(0, 0, w, h).data;
   const g = new Uint8ClampedArray(w * h);
@@ -225,203 +226,17 @@ function inkMask(px) {
   return { m, count };
 }
 
-/** Distanz jedes Tintenpixels zum Rand (Chamfer 3-4). */
-function distance(m) {
-  const d = new Float32Array(S * S);
-  for (let i = 0; i < d.length; i++) d[i] = m[i] ? 1e6 : 0;
-  for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
-    const i = y * S + x; if (!d[i]) continue;
-    if (x > 0) d[i] = Math.min(d[i], d[i - 1] + 3);
-    if (y > 0) d[i] = Math.min(d[i], d[i - S] + 3);
-    if (x > 0 && y > 0) d[i] = Math.min(d[i], d[i - S - 1] + 4);
-    if (x < S - 1 && y > 0) d[i] = Math.min(d[i], d[i - S + 1] + 4);
-    if (x === 0 || y === 0) d[i] = Math.min(d[i], 3);
-  }
-  for (let y = S - 1; y >= 0; y--) for (let x = S - 1; x >= 0; x--) {
-    const i = y * S + x; if (!d[i]) continue;
-    if (x < S - 1) d[i] = Math.min(d[i], d[i + 1] + 3);
-    if (y < S - 1) d[i] = Math.min(d[i], d[i + S] + 3);
-    if (x < S - 1 && y < S - 1) d[i] = Math.min(d[i], d[i + S + 1] + 4);
-    if (x > 0 && y < S - 1) d[i] = Math.min(d[i], d[i + S - 1] + 4);
-    if (x === S - 1 || y === S - 1) d[i] = Math.min(d[i], 3);
-  }
-  for (let i = 0; i < d.length; i++) d[i] /= 3;
-  return d;
-}
-
-/** Zhang-Suen-Ausdünnung auf 1 Pixel breite Mittellinien. */
-function thin(m) {
-  const a = Uint8Array.from(m);
-  const at = (x, y) => (x < 0 || y < 0 || x >= S || y >= S ? 0 : a[y * S + x]);
-  let changed = true;
-  while (changed) {
-    changed = false;
-    for (let step = 0; step < 2; step++) {
-      const del = [];
-      for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
-        if (!a[y * S + x]) continue;
-        const p = [at(x, y - 1), at(x + 1, y - 1), at(x + 1, y), at(x + 1, y + 1), at(x, y + 1), at(x - 1, y + 1), at(x - 1, y), at(x - 1, y - 1)];
-        const B = p.reduce((s, v) => s + v, 0);
-        if (B < 2 || B > 6) continue;
-        let A = 0;
-        for (let k = 0; k < 8; k++) if (!p[k] && p[(k + 1) % 8]) A++;
-        if (A !== 1) continue;
-        if (step === 0 ? (p[0] && p[2] && p[4]) || (p[2] && p[4] && p[6]) : (p[0] && p[2] && p[6]) || (p[0] && p[4] && p[6])) continue;
-        del.push(y * S + x);
-      }
-      for (const i of del) a[i] = 0;
-      if (del.length) changed = true;
-    }
-  }
-  return a;
-}
-
-const NB = [[-1, -1], [0, -1], [1, -1], [-1, 0], [1, 0], [-1, 1], [0, 1], [1, 1]];
-
-/** Skelett in Linienzüge zerlegen (Endpunkte/Verzweigungen als Knoten). */
-function trace(sk) {
-  const isOn = (x, y) => x >= 0 && y >= 0 && x < S && y < S && sk[y * S + x];
-  const nbrs = (x, y) => NB.map(([dx, dy]) => [x + dx, y + dy]).filter(([a, b]) => isOn(a, b));
-  const deg = new Uint8Array(S * S);
-  for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) if (sk[y * S + x]) deg[y * S + x] = nbrs(x, y).length;
-  const usedEdge = new Set();
-  const key = (a, b) => (a < b ? `${a},${b}` : `${b},${a}`);
-  const node = (i) => deg[i] !== 2;
-  const paths = [];
-
-  const walk = (sx, sy, nx, ny) => {
-    const path = [[sx, sy]];
-    let px = sx, py = sy, cx = nx, cy = ny;
-    usedEdge.add(key(sy * S + sx, cy * S + cx));
-    for (;;) {
-      path.push([cx, cy]);
-      const ci = cy * S + cx;
-      if (node(ci)) break;
-      const next = nbrs(cx, cy).find(([a, b]) => !(a === px && b === py) && !usedEdge.has(key(ci, b * S + a)));
-      if (!next) break;
-      usedEdge.add(key(ci, next[1] * S + next[0]));
-      px = cx; py = cy; [cx, cy] = next;
-      if (cx === sx && cy === sy) { path.push([cx, cy]); break; }
-    }
-    return path;
-  };
-
-  for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
-    const i = y * S + x;
-    if (!sk[i] || !node(i)) continue;
-    if (deg[i] === 0) { paths.push([[x, y]]); continue; }
-    for (const [a, b] of nbrs(x, y)) if (!usedEdge.has(key(i, b * S + a))) paths.push(walk(x, y, a, b));
-  }
-  // Geschlossene Schleifen ohne Knoten (z. B. „o“)
-  for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
-    const i = y * S + x;
-    if (!sk[i]) continue;
-    for (const [a, b] of nbrs(x, y)) if (!usedEdge.has(key(i, b * S + a))) paths.push(walk(x, y, a, b));
-  }
-  return paths;
-}
-
-/** Linienzüge an Verzweigungen zu längeren, natürlichen Strichen verbinden. */
-function joinPaths(paths, minLen) {
-  let ps = paths.filter((p) => p.length >= 1);
-  // Kurze Ausläufer an Verzweigungen entfernen, alleinstehende kurze Striche (i-Punkt, Komma) behalten
-  const touchesOther = (p) => [p[0], p[p.length - 1]].some(([x, y]) =>
-    ps.some((q) => q !== p && q.length >= minLen && q.some(([a, b]) => Math.abs(a - x) <= 2 && Math.abs(b - y) <= 2)));
-  ps = ps.filter((p) => p.length >= minLen || !touchesOther(p));
-  // Doppelte Mini-Pfade (Pixeldreiecke im Skelett) nach dem Filtern entfernen
-  ps = ps.filter((p, i) => p.length > 2 || !ps.some((q, j) => j < i && q.length <= 2 && q.every(([a, b]) => p.some(([x, y]) => x === a && y === b))));
-  const dir = (p, atEnd) => {
-    const n = Math.min(6, p.length - 1);
-    const [a, b] = atEnd ? [p[p.length - 1 - n], p[p.length - 1]] : [p[n], p[0]];
-    const l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
-    return [(b[0] - a[0]) / l, (b[1] - a[1]) / l];
-  };
-  let merged = true;
-  while (merged) {
-    merged = false;
-    let best = null;
-    for (let i = 0; i < ps.length; i++) for (let j = 0; j < ps.length; j++) {
-      if (i === j) continue;
-      const a = ps[i], b = ps[j];
-      const ea = a[a.length - 1], sb = b[0];
-      const dist = Math.hypot(ea[0] - sb[0], ea[1] - sb[1]);
-      if (dist > 3) continue;
-      const da = dir(a, true), db = dir(b, false);
-      const cos = -(da[0] * db[0] + da[1] * db[1]); // db zeigt von b weg nach hinten
-      if (cos < 0.5) continue;
-      if (!best || cos > best.cos) best = { i, j, cos };
-    }
-    if (best) {
-      const a = ps[best.i], b = ps[best.j];
-      ps[best.i] = [...a, ...b.slice(1)];
-      ps.splice(best.j, 1);
-      merged = true;
-      continue;
-    }
-    // auch umgedrehte Richtung versuchen
-    for (let i = 0; i < ps.length && !merged; i++) for (let j = i + 1; j < ps.length && !merged; j++) {
-      for (const [ra, rb] of [[false, true], [true, false]]) {
-        const a = ra ? [...ps[i]].reverse() : ps[i], b = rb ? [...ps[j]].reverse() : ps[j];
-        const ea = a[a.length - 1], sb = b[0];
-        if (Math.hypot(ea[0] - sb[0], ea[1] - sb[1]) > 3) continue;
-        const da = dir(a, true), db = dir(b, false);
-        if (-(da[0] * db[0] + da[1] * db[1]) < 0.5) continue;
-        ps[i] = [...a, ...b.slice(1)];
-        ps.splice(j, 1);
-        merged = true;
-        break;
-      }
-    }
-  }
-  return ps;
-}
-
-function smoothAndSimplify(p) {
-  if (p.length < 3) return p;
-  const sm = p.map((pt, i) => {
-    if (i === 0 || i === p.length - 1) return pt;
-    const a = p[i - 1], c = p[i + 1];
-    return [(a[0] + 2 * pt[0] + c[0]) / 4, (a[1] + 2 * pt[1] + c[1]) / 4];
-  });
-  const eps = 0.6;
-  const rdp = (pts) => {
-    if (pts.length < 3) return pts;
-    const [a, b] = [pts[0], pts[pts.length - 1]];
-    const L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
-    let idx = 0, max = 0;
-    for (let i = 1; i < pts.length - 1; i++) {
-      const d = Math.abs((b[0] - a[0]) * (a[1] - pts[i][1]) - (a[0] - pts[i][0]) * (b[1] - a[1])) / L;
-      if (d > max) { max = d; idx = i; }
-    }
-    if (max <= eps) return [a, b];
-    return [...rdp(pts.slice(0, idx + 1)).slice(0, -1), ...rdp(pts.slice(idx))];
-  };
-  return rdp(sm);
-}
-
 /** Schreibfeld → gespeicherte Variante (oder null, wenn leer). */
 function vectorize(px) {
   const { m, count } = inkMask(px);
   if (count < 12) return null;
-  const dist = distance(m);
-  const sk = thin(m);
-  const widths = [];
-  for (let i = 0; i < sk.length; i++) if (sk[i]) widths.push(dist[i] * 2);
-  widths.sort((a, b) => a - b);
-  const width = Math.max(1.5, widths[Math.floor(widths.length / 2)] || 2);
-  let paths = joinPaths(trace(sk), Math.max(3, width * 1.2));
-  if (!paths.length) {
-    // Punkt (z. B. „.“): Schwerpunkt der Tinte
-    let sx = 0, sy = 0;
-    for (let i = 0; i < m.length; i++) if (m[i]) { sx += i % S; sy += Math.floor(i / S); }
-    paths = [[[sx / count, sy / count]]];
-  }
+  const r = maskToPaths(m, S, S);
+  if (!r) return null;
   const k = PAD.size / S;
-  const strokes = paths.map((p) => ({
-    width: width * k,
-    points: smoothAndSimplify(p).map(([x, y]) => [(x + 0.5) * k, (y + 0.5) * k, 0.5]),
-  }));
-  return normalizeStrokes(strokes);
+  return normalizeStrokes(r.paths.map((p) => ({
+    width: r.width * k,
+    points: p.map(([x, y]) => [(x + 0.5) * k, (y + 0.5) * k, 0.5]),
+  })));
 }
 
 // ------------------------------------------------------------ Öffentliche API

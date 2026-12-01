@@ -77,6 +77,18 @@ Skelett zu echten Stiftstrichen mit gemessener Strichbreite. Dadurch bleiben die
 Buchstaben auch in Samsung Notes und Notability radierbar. PDFs rendert pdf.js
 (Apache 2.0, `vendor/pdfjs/`, wird nur beim Scannen einer PDF geladen).
 
+### Aus einem geschriebenen Text lernen (`js/text-scan.js`)
+
+Foto/Bild/PDF eines beliebigen handgeschriebenen Textes plus der abgetippte Text. Die
+App findet Tinte (Papierlinien werden ignoriert), Zeilen (horizontale Projektion) und
+Buchstaben (Hauptteile, dann Kleinteile wie i-Punkte und Umlautpunkte per Überlappung).
+Ein Needleman-Wunsch-Abgleich ordnet die Buchstaben dem Text zu, mit Wortgrenzen und
+Buchstabenhöhe (klein, x-Höhe, hoch, Unterlänge) als Hinweisen. Übernommen werden nur
+Wörter, die vollständig passen. Grundlinie und x-Höhe je Zeile bestimmen die Skalierung.
+Pro Zeichen werden bis zu 5 Varianten gespeichert. Funktioniert mit Druckschrift, nicht
+mit verbundener Schreibschrift. Die Strich-Umwandlung teilen sich beide Scan-Arten
+(`js/vectorize.js`).
+
 ## Dateistruktur
 
 | Datei | Aufgabe |

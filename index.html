@@ -44,12 +44,29 @@
 
       <details class="scan-box" id="scan-box" open>
         <summary><strong>📷 Handschrift scannen</strong> <span class="muted small">statt jeden Buchstaben einzeln zu zeichnen</span></summary>
+        <div class="scan-modes">
+        <section class="scan-mode">
+          <h3 class="small-title">Aus einem geschriebenen Text</h3>
+          <p class="small muted">Foto oder PDF von etwas, das du geschrieben hast (Heft, Notiz, Samsung Notes …). Am besten in Druckschrift mit einzeln stehenden Buchstaben.</p>
+          <ol class="small scan-steps">
+            <li><button type="button" id="btn-textscan-file" class="btn small">Foto, Bild oder PDF wählen</button> <span id="textscan-filename" class="muted"></span></li>
+            <li><label for="textscan-transcript">Genau abtippen, was dort steht:</label>
+              <textarea id="textscan-transcript" rows="4" placeholder="z. B. Aufgabe 1: Man hält sich streng an die Regeln …"></textarea></li>
+            <li><button type="button" id="btn-textscan" class="btn small primary">Buchstaben erkennen</button></li>
+          </ol>
+          <input type="file" id="textscan-file" accept="image/*,application/pdf,.pdf" hidden>
+        </section>
+        <section class="scan-mode">
+          <h3 class="small-title">Mit Vorlage</h3>
+          <p class="small muted">Ein Blatt mit einem Kästchen pro Zeichen. Damit bekommst du garantiert alle Zeichen.</p>
         <ol class="small scan-steps">
           <li><button type="button" id="btn-scan-template" class="btn small">Vorlage herunterladen (PDF)</button></li>
           <li>Ausfüllen: ausdrucken und mit dunklem Stift schreiben, oder die PDF in Samsung Notes, Notability oder GoodNotes öffnen und darauf schreiben.</li>
           <li><button type="button" id="btn-scan-upload" class="btn small primary">Ausgefüllte Vorlage hochladen</button> <span class="muted">Foto, Bild oder PDF</span></li>
         </ol>
         <input type="file" id="scan-file" accept="image/*,application/pdf,.pdf" hidden>
+        </section>
+        </div>
         <p id="scan-status" class="small" role="status"></p>
         <div id="scan-result" hidden>
           <div id="scan-grid" class="scan-grid"></div>
