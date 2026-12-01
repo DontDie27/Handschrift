@@ -3,7 +3,7 @@ import { state, on, setText, setSetting, clearGlyphs, importGlyphs } from './sto
 import { initLetters, selectChar } from './ui-letters.js';
 import { initSettings } from './ui-settings.js';
 import { layoutDocument, renderPageToCanvas } from './renderer.js';
-import { exportPdf, exportPng, exportHandwriting, exportSamsungNotes } from './export.js';
+import { exportPdf, exportPng, exportHandwriting, exportSamsungNotes, exportNotability } from './export.js';
 import { INK_SWATCHES } from './settings.js';
 import { toast } from './ui-toast.js';
 import { initPwa } from './pwa.js';
@@ -104,6 +104,23 @@ function initPreview() {
     try {
       const r = await exportSamsungNotes(doc, state.glyphs, state.settings);
       toast(`Samsung-Notes-Datei erstellt (${r.strokeCount} Striche)`);
+    } catch (err) {
+      toast(err.message, { error: true });
+    } finally {
+      btn.disabled = false;
+    }
+  });
+  $('#btn-notability').addEventListener('click', async (e) => {
+    const btn = e.currentTarget;
+    render();
+    if (doc.missing.length) {
+      const ok = confirm(`Diese Zeichen sind noch nicht gezeichnet und fehlen in der Notability-Notiz: ${doc.missing.join(' ')}\n\nTrotzdem exportieren?`);
+      if (!ok) return;
+    }
+    btn.disabled = true;
+    try {
+      const r = await exportNotability(doc, state.glyphs, state.settings);
+      toast(`Notability-Notiz erstellt (${r.strokeCount} Striche)`);
     } catch (err) {
       toast(err.message, { error: true });
     } finally {

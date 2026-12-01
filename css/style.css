@@ -187,6 +187,7 @@ textarea {
 .preview-head { display: flex; align-items: center; gap: .5rem; }
 .preview-head #btn-shuffle { margin-left: auto; }
 #btn-pdf { width: 100%; padding: .7rem; }
+#btn-notability { width: 100%; }
 .preview-frame { background: var(--bg); border-radius: 10px; padding: 10px; }
 #preview { display: block; width: auto; max-width: 100%; height: auto; max-height: calc(100vh - 470px); min-height: 260px; margin: 0 auto; border-radius: 4px; box-shadow: 0 2px 10px rgba(0, 0, 0, .12); }
 

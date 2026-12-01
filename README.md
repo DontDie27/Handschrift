@@ -74,6 +74,7 @@ Brief, Unverändert. Sie setzen nur Schriftwerte, nicht Farbe, Papier oder Ränd
 | `js/ui-letters.js` | Schrift-Bereich: Raster, Zeichenfläche, Varianten, Schnell-Modus |
 | `js/drawing.js` | Zeichenfläche (Pointer Events, Stiftdruck, Radierer) |
 | `js/naturalize.js` | Angleichung von Grundlinie und Größe aus den eigenen Maßen |
+| `js/notability.js` | Notability-Notiz (.note) mit Bézier-Stiftstrichen |
 | `js/glyph.js` | Geometrie: Hilfslinien, Normalisierung, Strich-Rendering |
 | `js/renderer.js` | Layout (Text → Positionen) und Seitenrendering |
 | `js/export.js` | PDF, PNG, Handschrift als JSON |
@@ -122,6 +123,16 @@ von Samsung Notes selbst (analysiert an einer echten Export-Datei):
 - Im Katalog steckt `/PieceInfo/SPenSDK_PAGE_LIST/Private` mit `/Bin0` (die komplette
   `.sdocx`-Notiz, zlib-komprimiert), `/Count(1)` und `/Length(<ungepackte Größe>)`.
   Samsung Notes packt die Notiz beim Öffnen aus, andere Programme ignorieren den Block.
+
+## Notability: radierbare Handschrift (`js/notability.js`)
+
+„Für Notability (radierbar, .note)“ erzeugt eine Notability-Notiz. Der Aufbau wurde an
+einer echten Notiz aus Notability 16.8.1 (iPad) analysiert, `notability-template.js`
+enthält deren leeres Grundgerüst (ohne Inhalte). Die Handschrift steht im
+`InkedSpatialHash` der `Session.plist` (Apple Keyed Archive, binäre Plist): jeder Strich
+als kubische Bézier-Kurve (Anker, Kontrollpunkt, Kontrollpunkt, Anker …) mit Breite,
+Breitenverlauf je Anker, Druck, Neigung, Farbe, Stil und UUID. Seiten liegen
+untereinander (Breite 574, US Letter). Den binären Plist-Schreiber enthält das Modul selbst.
 
 ## Android-App (APK)
 

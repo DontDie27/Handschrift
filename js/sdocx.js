@@ -254,7 +254,7 @@ function crc32(data) {
   return (c ^ 0xffffffff) >>> 0;
 }
 
-function zipStore(entries, date = new Date()) {
+export function zipStore(entries, date = new Date()) {
   const dosTime = (date.getHours() << 11) | (date.getMinutes() << 5) | (date.getSeconds() >> 1);
   const dosDate = ((date.getFullYear() - 1980) << 9) | ((date.getMonth() + 1) << 5) | date.getDate();
   const out = new ByteWriter(entries.reduce((n, e) => n + e.data.length + 120, 256));
