@@ -155,6 +155,28 @@ export function smoothAndSimplify(p, eps = 0.6) {
 }
 
 /**
+ * Punkte entlang einer glatten Kurve (Catmull-Rom) dicht nachfüllen, Abstand höchstens `step`.
+ * Stift-Apps zeichnen ihre Striche als Abfolge von Stempeln an den Stiftpunkten; liegen die
+ * Punkte weit auseinander, entstehen gepunktete Linien.
+ */
+export function densify(pts, step) {
+  if (pts.length < 2) return pts;
+  const out = [pts[0]];
+  for (let i = 0; i < pts.length - 1; i++) {
+    const p0 = pts[Math.max(0, i - 1)], p1 = pts[i], p2 = pts[i + 1], p3 = pts[Math.min(pts.length - 1, i + 2)];
+    const n = Math.max(1, Math.ceil(Math.hypot(p2[0] - p1[0], p2[1] - p1[1]) / step));
+    for (let k = 1; k <= n; k++) {
+      const t = k / n, t2 = t * t, t3 = t2 * t;
+      const f = (a, b, c, d) => 0.5 * (2 * b + (-a + c) * t + (2 * a - 5 * b + 4 * c - d) * t2 + (-a + 3 * b - 3 * c + d) * t3);
+      const pt = [f(p0[0], p1[0], p2[0], p3[0]), f(p0[1], p1[1], p2[1], p3[1])];
+      for (let j = 2; j < p1.length; j++) pt.push(p1[j] + (p2[j] - p1[j]) * t); // z. B. Druck
+      out.push(pt);
+    }
+  }
+  return out;
+}
+
+/**
  * Binärmaske → Linienzüge in Maskenpixeln plus Strichbreite (Pixel).
  * @returns {{ paths: number[][][], width: number } | null}
  */
@@ -174,5 +196,5 @@ export function maskToPaths(m, W, H) {
     for (let i = 0; i < m.length; i++) if (m[i]) { sx += i % W; sy += Math.floor(i / W); }
     paths = [[[sx / count, sy / count]]];
   }
-  return { paths: paths.map((p) => smoothAndSimplify(p)), width };
+  return { paths: paths.map((p) => densify(smoothAndSimplify(p), 1.2)), width };
 }
