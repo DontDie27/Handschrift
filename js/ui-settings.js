@@ -1,32 +1,82 @@
 // Abschnitt 3: Einstellungen, automatisch aus SETTINGS_SCHEMA erzeugt.
 import { SETTINGS_SCHEMA, PRESETS, matchingPreset } from './settings.js';
-import { state, on, setSetting, resetSettings, applyPreset } from './store.js';
+import { state, on, setSetting, resetSettings, applyPreset, saveCustomPreset, deleteCustomPreset } from './store.js';
+import { toast } from './ui-toast.js';
 
 const fmtNum = (v) => Number(v).toLocaleString('de-DE', { maximumFractionDigits: 2 });
+
+const sameValues = (values, settings) => Object.entries(values).every(([k, v]) => settings[k] === v);
 
 function initPresets() {
   const box = document.querySelector('#presets');
   const hint = document.querySelector('#preset-hint');
-  const buttons = PRESETS.map((p) => {
+  const form = document.querySelector('#preset-save');
+  const nameInput = document.querySelector('#preset-name');
+  let entries = [];
+
+  function chip(p, custom) {
     const b = document.createElement('button');
     b.type = 'button';
-    b.className = 'tab';
-    b.textContent = p.label;
-    b.title = p.hint;
+    b.className = 'tab' + (custom ? ' custom' : '');
+    b.title = custom ? 'Eigenes Preset' : p.hint;
+    b.append(p.label);
     b.addEventListener('click', () => applyPreset(p.values));
-    box.append(b);
-    return [p, b];
-  });
-  const sync = () => {
-    const active = matchingPreset(state.settings);
-    for (const [p, b] of buttons) {
-      b.classList.toggle('active', p.id === active);
-      b.setAttribute('aria-pressed', p.id === active);
+    if (custom) {
+      const del = document.createElement('span');
+      del.className = 'tab-del';
+      del.textContent = '×';
+      del.title = `„${p.label}“ löschen`;
+      del.setAttribute('role', 'button');
+      del.setAttribute('aria-label', `Preset ${p.label} löschen`);
+      del.addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (confirm(`Preset „${p.label}“ löschen?`)) deleteCustomPreset(p.id);
+      });
+      b.append(del);
     }
-    const p = PRESETS.find((x) => x.id === active);
-    hint.textContent = p ? p.hint : 'Eigene Einstellungen (kein Preset aktiv).';
-  };
-  sync();
+    return b;
+  }
+
+  function render() {
+    entries = [
+      ...PRESETS.map((p) => ({ p, custom: false })),
+      ...state.customPresets.map((p) => ({ p, custom: true })),
+    ].map((e) => ({ ...e, el: chip(e.p, e.custom) }));
+    box.replaceChildren(...entries.map((e) => e.el));
+    sync();
+  }
+
+  function sync() {
+    const builtIn = matchingPreset(state.settings);
+    let activeEntry = null;
+    for (const e of entries) {
+      const on = e.custom ? sameValues(e.p.values, state.settings) : e.p.id === builtIn;
+      e.el.classList.toggle('active', on);
+      e.el.setAttribute('aria-pressed', on);
+      if (on && !activeEntry) activeEntry = e;
+    }
+    hint.textContent = !activeEntry
+      ? 'Eigene Einstellungen (kein Preset aktiv). Mit Namen speichern, um sie wiederzuverwenden.'
+      : activeEntry.custom ? `Eigenes Preset „${activeEntry.p.label}“ (nur auf diesem Gerät gespeichert).` : activeEntry.p.hint;
+  }
+
+  form.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const label = nameInput.value.trim();
+    if (!label) { nameInput.focus(); return; }
+    if (PRESETS.some((p) => p.label.toLowerCase() === label.toLowerCase())) {
+      toast('Diesen Namen hat schon ein fertiges Preset', { error: true });
+      return;
+    }
+    const exists = state.customPresets.some((p) => p.label.toLowerCase() === label.toLowerCase());
+    if (exists && !confirm(`„${label}“ gibt es schon. Mit den aktuellen Einstellungen überschreiben?`)) return;
+    saveCustomPreset(label);
+    nameInput.value = '';
+    toast(exists ? `„${label}“ aktualisiert` : `Preset „${label}“ gespeichert`);
+  });
+
+  render();
+  on('presets', render);
   on('settings', sync);
 }
 

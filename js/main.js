@@ -160,7 +160,7 @@ function initExportSwatches() {
 }
 
 function initBackup() {
-  $('#btn-export').addEventListener('click', () => exportHandwriting(state.glyphs, state.settings));
+  $('#btn-export').addEventListener('click', () => exportHandwriting(state.glyphs, state.settings, state.customPresets));
   const file = $('#import-file');
   $('#btn-import').addEventListener('click', () => file.click());
   file.addEventListener('change', async () => {

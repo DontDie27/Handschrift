@@ -71,7 +71,7 @@ export async function exportNotability(doc, glyphs, settings) {
   return result;
 }
 
-export function exportHandwriting(glyphs, settings) {
-  const data = { app: 'handschrift-generator', version: 1, glyphs, settings };
+export function exportHandwriting(glyphs, settings, presets = []) {
+  const data = { app: 'handschrift-generator', version: 1, glyphs, settings, presets };
   return saveBlob(new Blob([JSON.stringify(data)], { type: 'application/json' }), 'meine-handschrift.json');
 }

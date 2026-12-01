@@ -112,6 +112,16 @@ main { max-width: 1240px; margin: 0 auto; padding: 16px; display: grid; gap: 16p
 .tab small { color: var(--muted); }
 .tabs.wrap { flex-wrap: wrap; overflow: visible; margin: .4rem 0; }
 .presets-box { margin-bottom: 1rem; }
+.preset-save { display: flex; gap: .5rem; flex-wrap: wrap; margin-top: .4rem; }
+.preset-save input {
+  flex: 1; min-width: 160px; font: inherit; padding: .4rem .7rem; border-radius: 10px;
+  border: 1px solid var(--line); background: var(--card); color: var(--text);
+}
+.tab.custom { border-style: dashed; }
+.tab .tab-del {
+  margin-left: .2rem; padding: 0 .25rem; border-radius: 6px; font-weight: 700; color: inherit; opacity: .6;
+}
+.tab .tab-del:hover { opacity: 1; background: rgba(0, 0, 0, .12); }
 .tab.active { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
 .tab.active small { color: inherit; opacity: .8; }
 .letter-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(42px, 1fr)); gap: 6px; }

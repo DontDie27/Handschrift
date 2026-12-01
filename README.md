@@ -59,7 +59,11 @@ Unterlängen am Kopf ausgerichtet, Größe auf das typische Maß. Dazu kommen le
 Form- und Abstandsvariation, eine sanfte Wellung der Grundlinie und ein Rand, der
 langsam driftet statt zu springen.
 
-Presets (`PRESETS` in `settings.js`): **Personal**, Ordentlich, Schnelle Notizen,
+Eigene Presets: aktuelle Einstellungen unter einem Namen speichern (nur lokal im
+Browser bzw. in der App, `hs.presets.v1`), anwenden, überschreiben, löschen. Sie sind in
+der Handschrift-Sicherung (.json) enthalten.
+
+Fertige Presets (`PRESETS` in `settings.js`): **Personal**, Ordentlich, Schnelle Notizen,
 Brief, Unverändert. Sie setzen nur Schriftwerte, nicht Farbe, Papier oder Ränder.
 
 ## Dateistruktur

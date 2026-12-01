@@ -2,7 +2,7 @@
 // Module hören mit on('glyphs' | 'settings' | 'text', fn) auf Änderungen.
 import { DEFAULT_SETTINGS } from './settings.js';
 
-const KEYS = { glyphs: 'hs.glyphs.v1', settings: 'hs.settings.v1', text: 'hs.text.v1' };
+const KEYS = { glyphs: 'hs.glyphs.v1', settings: 'hs.settings.v1', text: 'hs.text.v1', presets: 'hs.presets.v1' };
 
 function load(key, fallback) {
   try {
@@ -39,6 +39,8 @@ export const state = {
   glyphs: load(KEYS.glyphs, {}),
   settings: { ...DEFAULT_SETTINGS, ...load(KEYS.settings, {}) },
   text: load(KEYS.text, ''),
+  /** Eigene Presets: [{ id, label, values }] (nur auf diesem Gerät) */
+  customPresets: load(KEYS.presets, []),
 };
 
 // ---- Glyphen ----
@@ -72,6 +74,15 @@ export function importGlyphs(data, { merge = true } = {}) {
     const ok = variants.filter((v) => v && Array.isArray(v.strokes) && typeof v.adv === 'number');
     if (ok.length) (state.glyphs[ch] ||= []).push(...ok);
   }
+  if (Array.isArray(data.presets)) {
+    for (const p of data.presets) {
+      if (!p || typeof p.label !== 'string' || typeof p.values !== 'object') continue;
+      const existing = state.customPresets.find((x) => x.label === p.label);
+      if (existing) existing.values = p.values;
+      else state.customPresets.push({ id: p.id || `c${Math.random().toString(36).slice(2)}`, label: p.label, values: p.values });
+    }
+    presetsChanged();
+  }
   if (data.settings && typeof data.settings === 'object') {
     state.settings = { ...state.settings, ...data.settings };
     persist(KEYS.settings, state.settings);
@@ -95,6 +106,24 @@ export function resetSettings() {
   state.settings = { ...DEFAULT_SETTINGS, seed: state.settings.seed };
   persist(KEYS.settings, state.settings);
   emit('settings');
+}
+
+// ---- Eigene Presets ----
+function presetsChanged() {
+  persist(KEYS.presets, state.customPresets);
+  emit('presets');
+}
+/** Speichert die aktuellen Einstellungen unter einem Namen (gleicher Name = überschreiben). */
+export function saveCustomPreset(label) {
+  const { seed, ...values } = state.settings;
+  const existing = state.customPresets.find((p) => p.label.toLowerCase() === label.toLowerCase());
+  if (existing) existing.values = values;
+  else state.customPresets.push({ id: `c${Date.now().toString(36)}`, label, values });
+  presetsChanged();
+}
+export function deleteCustomPreset(id) {
+  state.customPresets = state.customPresets.filter((p) => p.id !== id);
+  presetsChanged();
 }
 
 // ---- Text ----
