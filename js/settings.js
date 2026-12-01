@@ -11,6 +11,7 @@ export const PAPERS = {
   blank: 'Blanko',
   lined: 'Liniert',
   'lined-margin': 'Liniert mit Rand',
+  'samsung-lined': 'Samsung Notes liniert',
   grid: 'Kariert (5 mm)',
   dots: 'Gepunktet (5 mm)',
 };
@@ -46,12 +47,12 @@ export const SETTINGS_SCHEMA = [
   { group: 'Natürlichkeit', key: 'shapeJitter', label: 'Formen & Abstände variieren', type: 'range', min: 0, max: 5, step: 0.5, format: levelLabel },
   { group: 'Natürlichkeit', key: 'baselineWave', label: 'Zeilen leicht wellen', type: 'range', min: 0, max: 5, step: 0.5, format: levelLabel },
 
-  { group: 'Zeilen', key: 'lineSpacing', label: 'Zeilenabstand', type: 'range', min: 5, max: 20, step: 0.25, unit: 'mm' },
+  { group: 'Zeilen', key: 'lineSpacing', label: 'Zeilenabstand', type: 'range', min: 5, max: 20, step: 0.05, unit: 'mm' },
   { group: 'Zeilen', key: 'lineDrift', label: 'Schräge Zeilen', type: 'range', min: 0, max: 5, step: 0.5, format: levelLabel },
 
   { group: 'Ränder', key: 'marginLeft', label: 'Rand links', type: 'range', min: 0, max: 50, step: 0.5, unit: 'mm' },
   { group: 'Ränder', key: 'marginRight', label: 'Rand rechts', type: 'range', min: 0, max: 50, step: 0.5, unit: 'mm' },
-  { group: 'Ränder', key: 'marginTop', label: 'Rand oben', type: 'range', min: 5, max: 60, step: 0.5, unit: 'mm' },
+  { group: 'Ränder', key: 'marginTop', label: 'Rand oben', type: 'range', min: 5, max: 60, step: 0.05, unit: 'mm' },
   { group: 'Ränder', key: 'marginBottom', label: 'Rand unten', type: 'range', min: 0, max: 50, step: 0.5, unit: 'mm' },
   { group: 'Ränder', key: 'marginJitter', label: 'Rand-Unregelmäßigkeit', type: 'range', min: 0, max: 5, step: 0.1, unit: 'mm' },
 
@@ -62,7 +63,8 @@ export const SETTINGS_SCHEMA = [
 ];
 
 /**
- * Presets: setzen nur die Schrift-Werte (nicht Farbe, Papier, Format, Ränder).
+ * Presets: setzen die Schrift-Werte (nicht Farbe, Format). Das Samsung-Preset setzt
+ * zusätzlich Papier und oberen Rand, damit die Schrift auf Samsungs Linien sitzt.
  * Neue Presets einfach hier ergänzen.
  */
 export const PRESETS = [
@@ -71,6 +73,12 @@ export const PRESETS = [
     label: 'Personal',
     hint: 'Auf deine Handschrift abgestimmt: Buchstaben sitzen auf der Linie, gleich groß, enger und lebendiger.',
     values: { letterSize: 12, letterSpacing: 0.1, wordSpacing: 2.4, messiness: 1.5, variation: 5, lineSpacing: 9, lineDrift: 0.5, marginJitter: 1, normalize: 0.85, shapeJitter: 2, baselineWave: 1.5 },
+  },
+  {
+    id: 'samsung',
+    label: 'Samsung Notes liniert',
+    hint: 'Wie Personal, aber exakt auf den Linien von Samsung Notes (9,45 mm). Die Linien werden beim Export als Samsung-Vorlage mitgeschickt.',
+    values: { letterSize: 12, letterSpacing: 0.1, wordSpacing: 2.4, messiness: 1.5, variation: 5, lineSpacing: 9.45, lineDrift: 0, marginJitter: 1, normalize: 0.85, shapeJitter: 2, baselineWave: 1, marginTop: 24.85, paper: 'samsung-lined' },
   },
   {
     id: 'neat',

@@ -124,6 +124,14 @@ von Samsung Notes selbst (analysiert an einer echten Export-Datei):
   `.sdocx`-Notiz, zlib-komprimiert), `/Count(1)` und `/Length(<ungepackte Größe>)`.
   Samsung Notes packt die Notiz beim Öffnen aus, andere Programme ignorieren den Block.
 
+### Samsung-Notes-Linien
+
+Papier „Samsung Notes liniert“ setzt beim Export auf jeder Seite den Vorlagentyp 1
+(Seitenfeld Bit 9). Samsung Notes zeichnet dann seine eigenen, nicht radierbaren
+Linien. Gemessen an einer echten Notiz: erste Linie bei 5,95 mm, Abstand 9,45 mm
+(bezogen auf A4-Breite). Das Preset „Samsung Notes liniert“ legt die Schrift genau
+darauf (Zeilenabstand 9,45 mm, Rand oben 24,85 mm).
+
 ## Notability: radierbare Handschrift (`js/notability.js`)
 
 „Für Notability (radierbar, .note)“ erzeugt eine Notability-Notiz. Der Aufbau wurde an

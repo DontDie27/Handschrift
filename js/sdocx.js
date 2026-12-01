@@ -206,7 +206,8 @@ async function buildPage(strokes, opts) {
   // Kopf
   w.u32(0).u32(128) // layer_offset (nachgetragen), flexible Felder ab 128
     .u8(4).u32(0)
-    .u8(4).u32(0x71) // Inhaltsrechteck, Hintergrundmodus, -farbe, -breite
+    // Inhaltsrechteck, Hintergrundmodus, -farbe, -breite (+ Vorlagentyp, Bit 9)
+    .u8(4).u32(opts.templateType ? 0x271 : 0x71)
     .u32(0).u32(pageW).u32(pageH).u32(0).u32(0)
     .utf16(pageId)
     .i64(time)
@@ -215,6 +216,9 @@ async function buildPage(strokes, opts) {
     .u32(3)
     .bytes([0xfc, 0xfc, 0xfc, 0xff])
     .u32(pageW);
+  // Vorlagentyp 1 = Samsung-eigene Linien (gemessen an einer echten Notiz).
+  // Samsung Notes zeichnet die Linien dann selbst; sie sind nicht radierbar.
+  if (opts.templateType) w.u32(opts.templateType);
   w.patchU32(0, w.pos);
 
   // Ebene
@@ -295,7 +299,8 @@ export async function buildSdocx(doc, glyphs, settings) {
   const colorBGRA = hexToBGRA(settings.inkColor);
 
   // Stiftbreite: Mittelwert der Strichbreiten in Seiteneinheiten
-  const opts = { colorBGRA, time, pageW, pageH, penSize: 3 };
+  const templateType = settings.paper === 'samsung-lined' ? 1 : 0;
+  const opts = { colorBGRA, time, pageW, pageH, penSize: 3, templateType };
   const pages = [];
   let strokeCount = 0;
   for (const page of doc.pages) {

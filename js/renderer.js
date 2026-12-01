@@ -139,6 +139,11 @@ function paintPaper(ctx, s, format, k) {
       const mx = Math.max(s.marginLeft - 4, 8);
       line(mx, 0, mx, format.h);
     }
+  } else if (s.paper === 'samsung-lined') {
+    // Linien wie die Samsung-Notes-Vorlage: erste Linie 5,95 mm, Abstand 9,45 mm (A4-Breite)
+    ctx.strokeStyle = '#c8c8c8';
+    const ls = 9.45 * (format.w / 210);
+    for (let y = 5.95 * (format.w / 210); y < format.h; y += ls) line(0, y, format.w, y);
   } else if (s.paper === 'grid') {
     ctx.strokeStyle = '#cfdbea';
     ctx.lineWidth = Math.max(1, 0.12 * k);
