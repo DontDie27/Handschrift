@@ -30,6 +30,22 @@ Update-Hinweis, dauerhafter Speicher).
   Pages, Netlify oder Cloudflare Pages. Einfach den Projektordner (ohne `android/`)
   hochladen.
 
+## Aufbau der Oberfläche
+
+Eine Leiste unten wechselt zwischen vier Bereichen (`js/nav.js`, Adresse `#write`,
+`#font`, `#scan`, `#settings`, die Zurück-Taste funktioniert):
+
+- **Schreiben:** Text, Vorschau, Aussehen der Schrift (Presets), Export
+- **Meine Schrift:** Buchstaben zeichnen und verwalten
+- **Scannen:** aus geschriebenem Text oder mit Vorlage
+- **Einstellungen:** Sprache, Darstellung (hell/dunkel/System), Sicherung, Version, Updates
+  (`js/ui-app-settings.js`, Version in `js/version.js`)
+
+**Sprachen** (`js/i18n.js`): Deutsch und Englisch. Der deutsche Text ist zugleich der
+Schlüssel, `t('Speichern')` liefert auf Englisch „Save“. Statische HTML-Texte übersetzt
+`translateDom()` beim Start. Neue Sprache: in `LANGUAGES` eintragen und ein Wörterbuch
+wie `EN` anlegen. Ohne Eintrag erscheint der deutsche Text.
+
 ## Funktionsweise
 
 1. **Zeichnen** (`ui-letters.js`, `drawing.js`): Jedes Zeichen wird als **Vektor-Striche**

@@ -7,6 +7,7 @@
 //  ■                                         ■    wie in der Zeichenfläche der App (PAD).
 //
 // Alles außer den Markierungen ist hellgrau, damit die Erkennung es von Tinte unterscheidet.
+import { t } from './i18n.js';
 import { ALL_CHARS } from './alphabet.js';
 import { PAD } from './glyph.js';
 
@@ -40,11 +41,11 @@ export function drawTemplate(ctx, k) {
   ctx.fillStyle = gray;
   ctx.font = `${4.2 * k}px system-ui, sans-serif`;
   ctx.textBaseline = 'alphabetic';
-  ctx.fillText('Handschrift-Vorlage', 22 * k, 16 * k);
+  ctx.fillText(t('Handschrift-Vorlage'), 22 * k, 16 * k);
   ctx.font = `${2.8 * k}px system-ui, sans-serif`;
-  ctx.fillText('Jedes Zeichen mit dunklem Stift in sein Feld schreiben. Fuß auf die durchgezogene Linie.', 22 * k, 22 * k);
-  ctx.fillText('Dann fotografieren oder als Bild/PDF speichern und in der App unter „Handschrift scannen“ hochladen.', 22 * k, 26.5 * k);
-  ctx.fillText('Die schwarzen Ecken nicht abdecken. Leere Felder werden übersprungen.', 22 * k, 31 * k);
+  ctx.fillText(t('Jedes Zeichen mit dunklem Stift in sein Feld schreiben. Fuß auf die durchgezogene Linie.'), 22 * k, 22 * k);
+  ctx.fillText(t('Dann fotografieren oder als Bild/PDF speichern und in der App unter „Scannen“ hochladen.'), 22 * k, 26.5 * k);
+  ctx.fillText(t('Die schwarzen Ecken nicht abdecken. Leere Felder werden übersprungen.'), 22 * k, 31 * k);
 
   SHEET_CHARS.forEach((ch, i) => {
     const [x, y] = boxOrigin(i);

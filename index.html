@@ -13,16 +13,15 @@
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="Handschrift">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <script>
+    // Gespeichertes Design vor dem ersten Zeichnen setzen (kein Aufblitzen)
+    try { const t = localStorage.getItem('hs.theme'); if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t; } catch {}
+  </script>
   <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
   <header class="topbar">
-    <div class="brand"><span class="brand-mark" aria-hidden="true">✎</span> Handschrift-Generator</div>
-    <nav class="topnav" aria-label="Abschnitte">
-      <a href="#section-letters">1 · Schrift</a>
-      <a href="#section-text">2 · Text</a>
-      <a href="#section-settings">3 · Einstellungen</a>
-    </nav>
+    <div class="brand"><span class="brand-mark" aria-hidden="true">✎</span> <span id="brand-title">Handschrift-Generator</span></div>
   </header>
 
   <div id="install-bar" class="install-bar" hidden>
@@ -32,40 +31,164 @@
   </div>
 
   <main>
-    <!-- ============ 1. SCHRIFT ============ -->
-    <section id="section-letters" class="card" aria-labelledby="h-letters">
-      <header class="step-head">
-        <span class="step-num">1</span>
-        <div>
-          <h2 id="h-letters">Deine Handschrift</h2>
-          <p>Zeichne jedes Zeichen einmal oder mehrmals. Mehrere Varianten wirken natürlicher.</p>
-        </div>
-      </header>
+    <!-- ================= SCHREIBEN ================= -->
+    <div class="view" id="view-write" data-view="write">
+      <div class="workspace">
+        <div class="work-left">
+          <section id="section-text" class="card" aria-labelledby="h-text">
+            <header class="step-head">
+              <div>
+                <h2 id="h-text">Text schreiben</h2>
+                <p>Text eingeben oder einfügen, zum Beispiel aus ChatGPT. Die Vorschau aktualisiert sich sofort.</p>
+              </div>
+            </header>
+            <textarea id="text" rows="10" dir="auto" placeholder="Gib hier deinen Text ein …"></textarea>
+            <div class="text-foot">
+              <div class="btn-row">
+                <button type="button" id="btn-sample" class="btn small">Beispieltext</button>
+                <button type="button" id="btn-clear-text" class="btn small">Leeren</button>
+              </div>
+              <span id="char-count" class="muted small"></span>
+            </div>
+            <div id="missing" class="missing" hidden>
+              <p class="small">Noch nicht gezeichnet (wird mit Ersatzschrift gezeigt, antippen zum Zeichnen):</p>
+              <div id="missing-list" class="chips"></div>
+            </div>
+          </section>
 
-      <details class="scan-box" id="scan-box" open>
-        <summary><strong>📷 Handschrift scannen</strong> <span class="muted small">statt jeden Buchstaben einzeln zu zeichnen</span></summary>
+          <section id="section-settings" class="card" aria-labelledby="h-settings">
+            <header class="step-head">
+              <div>
+                <h2 id="h-settings">Aussehen der Schrift</h2>
+                <p>Feinschliff für Abstände, Größe und Papier.</p>
+              </div>
+              <button type="button" id="btn-reset-settings" class="btn small">Standard</button>
+            </header>
+            <div class="presets-box">
+              <p class="small">Preset wählen, passend zur Textart:</p>
+              <div id="presets" class="tabs wrap" role="group" aria-label="Presets"></div>
+              <p id="preset-hint" class="muted small"></p>
+              <form id="preset-save" class="preset-save">
+                <input type="text" id="preset-name" maxlength="30" placeholder="Name für eigenes Preset" aria-label="Name für eigenes Preset" autocomplete="off">
+                <button type="submit" class="btn small primary">Als Preset speichern</button>
+              </form>
+            </div>
+            <div id="settings" class="settings"></div>
+          </section>
+        </div>
+
+        <aside class="work-right" aria-label="Vorschau">
+          <div class="preview-card card">
+            <div class="preview-head">
+              <button type="button" id="btn-page-prev" class="icon-btn" aria-label="Vorherige Seite">‹</button>
+              <span id="page-info" class="small"></span>
+              <button type="button" id="btn-page-next" class="icon-btn" aria-label="Nächste Seite">›</button>
+              <button type="button" id="btn-shuffle" class="btn small" title="Zufälligkeit neu würfeln">🎲 Neu mischen</button>
+            </div>
+            <div class="preview-frame"><canvas id="preview"></canvas></div>
+            <div class="field">
+              <label><span>Schriftfarbe</span></label>
+              <div id="export-swatches" class="swatches"></div>
+            </div>
+            <button type="button" id="btn-pdf" class="btn primary">PDF herunterladen</button>
+            <p class="muted small">Die PDF sieht in jeder App normal aus. In Samsung Notes wird deine Handschrift zu echten Stiftstrichen, die du einzeln wegradieren kannst.</p>
+            <div class="btn-row stretch">
+              <button type="button" id="btn-png" class="btn small">PNG (Seite)</button>
+              <button type="button" id="btn-sdocx" class="btn small">Nur Samsung-Notes-Datei</button>
+            </div>
+            <button type="button" id="btn-notability" class="btn">Für Notability (radierbar, .note)</button>
+          </div>
+        </aside>
+      </div>
+    </div>
+
+    <!-- ================= MEINE SCHRIFT ================= -->
+    <div class="view" id="view-font" data-view="font" hidden>
+      <section id="section-letters" class="card" aria-labelledby="h-letters">
+        <header class="step-head">
+          <div>
+            <h2 id="h-letters">Meine Schrift</h2>
+            <p>Zeichne jedes Zeichen einmal oder mehrmals. Mehrere Varianten wirken natürlicher.</p>
+          </div>
+          <a href="#scan" class="btn small" id="link-to-scan">📷 Scannen</a>
+        </header>
+
+        <div class="progress" aria-hidden="true"><div id="progress-bar"></div></div>
+        <p id="progress-text" class="muted small"></p>
+
+        <div id="group-tabs" class="tabs" role="tablist"></div>
+        <div id="letter-grid" class="letter-grid"></div>
+
+        <div class="draw-area">
+          <div class="pad-wrap">
+            <div class="pad-head">
+              <button type="button" id="btn-prev" class="icon-btn" aria-label="Vorheriges Zeichen">‹</button>
+              <span><span>Zeichen:</span> <strong id="current-char">a</strong></span>
+              <button type="button" id="btn-next" class="icon-btn" aria-label="Nächstes Zeichen">›</button>
+            </div>
+            <canvas id="pad" aria-label="Zeichenfläche"></canvas>
+            <p id="edit-hint" class="edit-hint" hidden></p>
+          </div>
+
+          <div class="pad-side">
+            <p class="muted">Der Fuß des Zeichens sitzt auf der durchgezogenen blauen Grundlinie. Kleinbuchstaben reichen bis zur mittleren gestrichelten Linie.</p>
+            <div class="btn-row">
+              <button type="button" id="btn-undo" class="btn" title="Rückgängig (Strg+Z)">↶ Zurück</button>
+              <button type="button" id="btn-eraser" class="btn" aria-pressed="false" title="Radierer: wischt einzelne Striche weg">Radierer</button>
+              <button type="button" id="btn-clear" class="btn" title="Löschen (Entf)">Löschen</button>
+              <button type="button" id="btn-save" class="btn primary" title="Speichern (Enter)">Speichern</button>
+            </div>
+            <div class="field field-range">
+              <label for="brush"><span>Stiftbreite</span><output id="brush-value"></output></label>
+              <input type="range" id="brush" min="3" max="24" step="1">
+            </div>
+            <div class="field field-range">
+              <label for="pad-size"><span>Größe des Zeichenkastens</span><output id="pad-size-value"></output></label>
+              <input type="range" id="pad-size" min="120" max="520" step="10">
+              <p class="muted small">Stell den Kasten so ein, dass du darin so groß schreibst wie auf Papier. Die Schriftgröße im Text änderst du unter „Schreiben“.</p>
+            </div>
+            <label class="switch"><input type="checkbox" id="toggle-quick"> <span>Schnell-Modus: nach dem Speichern zum nächsten fehlenden Zeichen</span></label>
+            <label class="switch"><input type="checkbox" id="toggle-guide" checked> <span>Vorlage-Buchstabe anzeigen</span></label>
+            <p class="muted small">Tastatur: Enter speichern · Strg+Z zurück · Entf löschen · ← → Zeichen wechseln</p>
+
+            <h3 id="variants-title" class="small-title"></h3>
+            <div id="variants" class="variants"></div>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <!-- ================= SCANNEN ================= -->
+    <div class="view" id="view-scan" data-view="scan" hidden>
+      <section class="card" id="scan-box" aria-labelledby="h-scan">
+        <header class="step-head">
+          <div>
+            <h2 id="h-scan">Schrift scannen</h2>
+            <p>Statt jeden Buchstaben einzeln zu zeichnen: Die App lernt deine Buchstaben aus einem Foto oder einer PDF.</p>
+          </div>
+        </header>
         <div class="scan-modes">
-        <section class="scan-mode">
-          <h3 class="small-title">Aus einem geschriebenen Text</h3>
-          <p class="small muted">Foto oder PDF von etwas, das du geschrieben hast (Heft, Notiz, Samsung Notes …). Am besten in Druckschrift mit einzeln stehenden Buchstaben.</p>
-          <ol class="small scan-steps">
-            <li><button type="button" id="btn-textscan-file" class="btn small">Foto, Bild oder PDF wählen</button> <span id="textscan-filename" class="muted"></span></li>
-            <li><label for="textscan-transcript">Genau abtippen, was dort steht:</label>
-              <textarea id="textscan-transcript" rows="4" placeholder="z. B. Aufgabe 1: Man hält sich streng an die Regeln …"></textarea></li>
-            <li><button type="button" id="btn-textscan" class="btn small primary">Buchstaben erkennen</button></li>
-          </ol>
-          <input type="file" id="textscan-file" accept="image/*,application/pdf,.pdf" hidden>
-        </section>
-        <section class="scan-mode">
-          <h3 class="small-title">Mit Vorlage</h3>
-          <p class="small muted">Ein Blatt mit einem Kästchen pro Zeichen. Damit bekommst du garantiert alle Zeichen.</p>
-        <ol class="small scan-steps">
-          <li><button type="button" id="btn-scan-template" class="btn small">Vorlage herunterladen (PDF)</button></li>
-          <li>Ausfüllen: ausdrucken und mit dunklem Stift schreiben, oder die PDF in Samsung Notes, Notability oder GoodNotes öffnen und darauf schreiben.</li>
-          <li><button type="button" id="btn-scan-upload" class="btn small primary">Ausgefüllte Vorlage hochladen</button> <span class="muted">Foto, Bild oder PDF</span></li>
-        </ol>
-        <input type="file" id="scan-file" accept="image/*,application/pdf,.pdf" hidden>
-        </section>
+          <section class="scan-mode">
+            <h3 class="small-title">Aus einem geschriebenen Text</h3>
+            <p class="small muted">Foto oder PDF von etwas, das du geschrieben hast (Heft, Notiz, Samsung Notes …). Am besten in Druckschrift mit einzeln stehenden Buchstaben.</p>
+            <ol class="small scan-steps">
+              <li><button type="button" id="btn-textscan-file" class="btn small">Foto, Bild oder PDF wählen</button> <span id="textscan-filename" class="muted"></span></li>
+              <li><label for="textscan-transcript">Genau abtippen, was dort steht:</label>
+                <textarea id="textscan-transcript" rows="4" placeholder="z. B. Aufgabe 1: Man hält sich streng an die Regeln …"></textarea></li>
+              <li><button type="button" id="btn-textscan" class="btn small primary">Buchstaben erkennen</button></li>
+            </ol>
+            <input type="file" id="textscan-file" accept="image/*,application/pdf,.pdf" hidden>
+          </section>
+          <section class="scan-mode">
+            <h3 class="small-title">Mit Vorlage</h3>
+            <p class="small muted">Ein Blatt mit einem Kästchen pro Zeichen. Damit bekommst du garantiert alle Zeichen.</p>
+            <ol class="small scan-steps">
+              <li><button type="button" id="btn-scan-template" class="btn small">Vorlage herunterladen (PDF)</button></li>
+              <li>Ausfüllen: ausdrucken und mit dunklem Stift schreiben, oder die PDF in Samsung Notes, Notability oder GoodNotes öffnen und darauf schreiben.</li>
+              <li><button type="button" id="btn-scan-upload" class="btn small primary">Ausgefüllte Vorlage hochladen</button> <span class="muted">Foto, Bild oder PDF</span></li>
+            </ol>
+            <input type="file" id="scan-file" accept="image/*,application/pdf,.pdf" hidden>
+          </section>
         </div>
         <p id="scan-status" class="small" role="status"></p>
         <div id="scan-result" hidden>
@@ -76,135 +199,79 @@
             <button type="button" id="btn-scan-cancel" class="btn">Verwerfen</button>
           </div>
         </div>
-      </details>
+      </section>
+    </div>
 
-      <div class="progress" aria-hidden="true"><div id="progress-bar"></div></div>
-      <p id="progress-text" class="muted small"></p>
-
-      <div id="group-tabs" class="tabs" role="tablist"></div>
-      <div id="letter-grid" class="letter-grid"></div>
-
-      <div class="draw-area">
-        <div class="pad-wrap">
-          <div class="pad-head">
-            <button type="button" id="btn-prev" class="icon-btn" aria-label="Vorheriges Zeichen">‹</button>
-            <span>Zeichen: <strong id="current-char">a</strong></span>
-            <button type="button" id="btn-next" class="icon-btn" aria-label="Nächstes Zeichen">›</button>
+    <!-- ================= EINSTELLUNGEN ================= -->
+    <div class="view" id="view-settings" data-view="settings" hidden>
+      <section class="card" aria-labelledby="h-app-settings">
+        <header class="step-head">
+          <div>
+            <h2 id="h-app-settings">Einstellungen</h2>
+            <p>Einstellungen der App. Das Aussehen der Schrift stellst du unter „Schreiben“ ein.</p>
           </div>
-          <canvas id="pad" aria-label="Zeichenfläche"></canvas>
-          <p id="edit-hint" class="edit-hint" hidden></p>
+        </header>
+        <div class="settings-list">
+          <div class="setting-row">
+            <label for="app-lang"><strong>Sprache</strong><span class="muted small">Sprache der Bedienoberfläche</span></label>
+            <select id="app-lang"></select>
+          </div>
+          <div class="setting-row">
+            <label for="app-theme"><strong>Darstellung</strong><span class="muted small">Hell, dunkel oder wie das Gerät</span></label>
+            <select id="app-theme">
+              <option value="system">Wie das Gerät</option>
+              <option value="light">Hell</option>
+              <option value="dark">Dunkel</option>
+            </select>
+          </div>
         </div>
+      </section>
 
-        <div class="pad-side">
-          <p class="muted">Der Fuß des Zeichens sitzt auf der <strong class="accent">durchgezogenen Grundlinie</strong>. Kleinbuchstaben reichen bis zur mittleren gestrichelten Linie.</p>
-          <div class="btn-row">
-            <button type="button" id="btn-undo" class="btn" title="Rückgängig (Strg+Z)">↶ Zurück</button>
-            <button type="button" id="btn-eraser" class="btn" aria-pressed="false" title="Radierer: wischt einzelne Striche weg">Radierer</button>
-            <button type="button" id="btn-clear" class="btn" title="Löschen (Entf)">Löschen</button>
-            <button type="button" id="btn-save" class="btn primary" title="Speichern (Enter)">Speichern</button>
-          </div>
-          <div class="field field-range">
-            <label for="brush"><span>Stiftbreite</span><output id="brush-value"></output></label>
-            <input type="range" id="brush" min="3" max="24" step="1">
-          </div>
-          <div class="field field-range">
-            <label for="pad-size"><span>Größe des Zeichenkastens</span><output id="pad-size-value"></output></label>
-            <input type="range" id="pad-size" min="120" max="520" step="10">
-            <p class="muted small">Stell den Kasten so ein, dass du darin so groß schreibst wie auf Papier. Die Schriftgröße im Text änderst du unter Einstellungen.</p>
-          </div>
-          <label class="switch"><input type="checkbox" id="toggle-quick"> <span>Schnell-Modus: nach dem Speichern zum nächsten fehlenden Zeichen</span></label>
-          <label class="switch"><input type="checkbox" id="toggle-guide" checked> <span>Vorlage-Buchstabe anzeigen</span></label>
-          <p class="muted small">Tastatur: Enter speichern · Strg+Z zurück · Entf löschen · ← → Zeichen wechseln</p>
-
-          <h3 id="variants-title" class="small-title"></h3>
-          <div id="variants" class="variants"></div>
+      <section class="card" aria-labelledby="h-backup">
+        <h2 id="h-backup" class="small-title">Handschrift sichern</h2>
+        <p class="muted small">Deine Buchstaben, Einstellungen und eigenen Presets werden nur auf diesem Gerät gespeichert. Exportiere sie, um sie auf einem anderen Gerät zu nutzen.</p>
+        <div class="btn-row">
+          <button type="button" id="btn-export" class="btn small">Exportieren (.json)</button>
+          <button type="button" id="btn-import" class="btn small">Importieren</button>
+          <button type="button" id="btn-wipe" class="btn small danger">Alle Buchstaben löschen</button>
         </div>
-      </div>
-    </section>
+        <input type="file" id="import-file" accept="application/json,.json" hidden>
+      </section>
 
-    <!-- ============ 2. TEXT + VORSCHAU ============ -->
-    <div class="workspace">
-      <div class="work-left">
-        <section id="section-text" class="card" aria-labelledby="h-text">
-          <header class="step-head">
-            <span class="step-num">2</span>
-            <div>
-              <h2 id="h-text">Text schreiben</h2>
-              <p>Text eingeben oder einfügen, zum Beispiel aus ChatGPT. Die Vorschau aktualisiert sich sofort.</p>
-            </div>
-          </header>
-          <textarea id="text" rows="10" dir="auto" placeholder="Gib hier deinen Text ein …"></textarea>
-          <div class="text-foot">
-            <div class="btn-row">
-              <button type="button" id="btn-sample" class="btn small">Beispieltext</button>
-              <button type="button" id="btn-clear-text" class="btn small">Leeren</button>
-            </div>
-            <span id="char-count" class="muted small"></span>
-          </div>
-          <div id="missing" class="missing" hidden>
-            <p class="small"><strong>Noch nicht gezeichnet</strong> (wird mit Ersatzschrift gezeigt, antippen zum Zeichnen):</p>
-            <div id="missing-list" class="chips"></div>
-          </div>
-        </section>
-
-        <!-- ============ 3. EINSTELLUNGEN ============ -->
-        <section id="section-settings" class="card" aria-labelledby="h-settings">
-          <header class="step-head">
-            <span class="step-num">3</span>
-            <div>
-              <h2 id="h-settings">Einstellungen</h2>
-              <p>Feinschliff für Abstände, Größe und Papier.</p>
-            </div>
-            <button type="button" id="btn-reset-settings" class="btn small">Standard</button>
-          </header>
-          <div class="presets-box">
-            <p class="small"><strong>Preset wählen</strong>, passend zur Textart:</p>
-            <div id="presets" class="tabs wrap" role="group" aria-label="Presets"></div>
-            <p id="preset-hint" class="muted small"></p>
-            <form id="preset-save" class="preset-save">
-              <input type="text" id="preset-name" maxlength="30" placeholder="Name für eigenes Preset" aria-label="Name für eigenes Preset" autocomplete="off">
-              <button type="submit" class="btn small primary">Als Preset speichern</button>
-            </form>
-          </div>
-          <div id="settings" class="settings"></div>
-        </section>
-
-        <section class="card" aria-labelledby="h-backup">
-          <h2 id="h-backup" class="small-title">Handschrift sichern</h2>
-          <p class="muted small">Deine Buchstaben werden nur in diesem Browser gespeichert. Exportiere sie, um sie auf einem anderen Gerät zu nutzen.</p>
-          <div class="btn-row">
-            <button type="button" id="btn-export" class="btn small">Exportieren (.json)</button>
-            <button type="button" id="btn-import" class="btn small">Importieren</button>
-            <button type="button" id="btn-wipe" class="btn small danger">Alle löschen</button>
-          </div>
-          <input type="file" id="import-file" accept="application/json,.json" hidden>
-        </section>
-      </div>
-
-      <aside class="work-right" aria-label="Vorschau">
-        <div class="preview-card card">
-          <div class="preview-head">
-            <button type="button" id="btn-page-prev" class="icon-btn" aria-label="Vorherige Seite">‹</button>
-            <span id="page-info" class="small"></span>
-            <button type="button" id="btn-page-next" class="icon-btn" aria-label="Nächste Seite">›</button>
-            <button type="button" id="btn-shuffle" class="btn small" title="Zufälligkeit neu würfeln">🎲 Neu mischen</button>
-          </div>
-          <div class="preview-frame"><canvas id="preview"></canvas></div>
-          <div class="field">
-            <label><span>Schriftfarbe</span></label>
-            <div id="export-swatches" class="swatches"></div>
-          </div>
-          <button type="button" id="btn-pdf" class="btn primary">PDF herunterladen</button>
-          <p class="muted small">Die PDF sieht in jeder App normal aus. Öffnest du sie in <strong>Samsung Notes</strong>, wird deine Handschrift zu echten Stiftstrichen, die du einzeln wegradieren kannst, als hättest du selbst geschrieben.</p>
-          <div class="btn-row stretch">
-            <button type="button" id="btn-png" class="btn small">PNG (Seite)</button>
-            <button type="button" id="btn-sdocx" class="btn small">Nur Samsung-Notes-Datei</button>
-          </div>
-          <button type="button" id="btn-notability" class="btn">Für Notability (radierbar, .note)</button>
+      <section class="card" aria-labelledby="h-about">
+        <h2 id="h-about" class="small-title">Über die App</h2>
+        <dl class="about">
+          <dt>Version</dt><dd id="app-version"></dd>
+          <dt>Ausführung</dt><dd id="app-platform"></dd>
+          <dt>Gezeichnete Zeichen</dt><dd id="app-glyph-count"></dd>
+        </dl>
+        <div class="btn-row">
+          <button type="button" id="btn-check-update" class="btn small">Nach Updates suchen</button>
+          <a class="btn small" href="https://github.com/DontDie27/Handschrift" target="_blank" rel="noopener">Projekt auf GitHub</a>
         </div>
-      </aside>
+        <p class="muted small">Verwendet pdf.js (Apache 2.0) zum Einlesen von PDFs. Samsung-Notes- und Notability-Formate nach öffentlicher Dokumentation und eigenen Analysen.</p>
+      </section>
     </div>
   </main>
+
+  <nav class="bottom-nav" aria-label="Hauptmenü">
+    <a href="#write" data-tab="write" class="nav-item">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16v4z"/><path d="M13.5 6.5l4 4"/></svg>
+      <span>Schreiben</span>
+    </a>
+    <a href="#font" data-tab="font" class="nav-item">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 17c2-6 4-10 5-10s-1 8 1 8 3-6 4-6-1 6 1 6 3-4 4-4 1 3 3 3"/></svg>
+      <span>Meine Schrift</span>
+    </a>
+    <a href="#scan" data-tab="scan" class="nav-item">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2"/><path d="M7 12h10"/></svg>
+      <span>Scannen</span>
+    </a>
+    <a href="#settings" data-tab="settings" class="nav-item">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
+      <span>Einstellungen</span>
+    </a>
+  </nav>
 
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
   <script type="module" src="js/main.js"></script>

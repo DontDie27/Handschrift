@@ -6,6 +6,7 @@
 //  3. Jedes Schreibfeld in ein S×S-Raster abtasten, Tinte vom hellgrauen Vordruck trennen
 //  4. Tinte auf 1 Pixel ausdünnen (Zhang-Suen), Skelett in Linienzüge verfolgen,
 //     Strichbreite per Distanztransformation messen → echte Stiftstriche (radierbar)
+import { t } from './i18n.js';
 import { SHEET, SHEET_CHARS, boxOrigin } from './scan-template.js';
 import { PAD, normalizeStrokes } from './glyph.js';
 import { maskToPaths } from './vectorize.js';
@@ -253,7 +254,7 @@ export async function scanFile(file, onProgress) {
     const img = grayOf(pages[pi]);
     const markers = findMarkers(img);
     if (!markers) {
-      problems.push(pages.length > 1 ? `Seite ${pi + 1}: Ecken-Markierungen nicht gefunden` : 'Ecken-Markierungen nicht gefunden');
+      problems.push(pages.length > 1 ? t('Seite {n}: Ecken-Markierungen nicht gefunden', { n: pi + 1 }) : t('Ecken-Markierungen nicht gefunden'));
       continue;
     }
     const H = homography(SHEET.marker.centers, markers);

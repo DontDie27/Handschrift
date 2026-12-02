@@ -6,6 +6,7 @@
 //     (klein, x-Höhe, hoch, Unterlänge) dienen als Hinweise. Nur Wörter, die vollständig
 //     und eindeutig passen, werden übernommen — lieber auslassen als falsch zuordnen.
 //  4. Pro Buchstabe: Grundlinie und x-Höhe der Zeile bestimmen, Tinte in Stiftstriche umwandeln
+import { t } from './i18n.js';
 import { loadPages, grayOf } from './scan.js';
 import { maskToPaths } from './vectorize.js';
 import { PAD, normalizeStrokes } from './glyph.js';
@@ -237,7 +238,7 @@ export async function scanText(file, transcript, onProgress) {
   const words = transcript.replace(/\s+/g, ' ').trim().split(' ').filter(Boolean);
   const chars = [];
   words.forEach((w, wi) => Array.from(w).forEach((ch, ci) => chars.push({ ch, word: wi, wordStart: ci === 0, cls: expectedClass(ch) })));
-  if (!chars.length) throw new Error('Bitte den geschriebenen Text abtippen');
+  if (!chars.length) throw new Error(t('Bitte den geschriebenen Text abtippen'));
 
   const pages = await loadPages(file);
   const allGroups = [];
@@ -268,7 +269,7 @@ export async function scanText(file, transcript, onProgress) {
     }
     pageData.push({ img, mask });
   }
-  if (!allGroups.length) throw new Error('Keine Schrift gefunden');
+  if (!allGroups.length) throw new Error(t('Keine Schrift gefunden'));
 
   const pairs = align(allGroups, chars);
   // Nur Wörter übernehmen, deren Buchstaben alle sauber zugeordnet sind

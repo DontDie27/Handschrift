@@ -1,4 +1,5 @@
 // Einstiegspunkt: verdrahtet die Abschnitte und die Vorschau.
+import { t, lang } from './i18n.js';
 import { state, on, setText, setSetting, clearGlyphs, importGlyphs } from './store.js';
 import { initLetters, selectChar } from './ui-letters.js';
 import { initSettings } from './ui-settings.js';
@@ -8,6 +9,9 @@ import { INK_SWATCHES } from './settings.js';
 import { toast } from './ui-toast.js';
 import { initPwa } from './pwa.js';
 import { initScan } from './ui-scan.js';
+import { translateDom } from './i18n.js';
+import { initNav, goTo } from './nav.js';
+import { initAppSettings } from './ui-app-settings.js';
 
 const $ = (s) => document.querySelector(s);
 const SAMPLE_TEXT = `Liebe Grüße aus Hamburg!
@@ -30,7 +34,7 @@ function render() {
   const k = Math.min(6, ((canvas.parentElement.clientWidth || 600) * (window.devicePixelRatio || 1)) / doc.format.w);
   renderPageToCanvas(doc, page, state.glyphs, state.settings, k, canvas);
   canvas.style.aspectRatio = `${doc.format.w} / ${doc.format.h}`;
-  $('#page-info').textContent = `Seite ${page + 1} von ${doc.pages.length}`;
+  $('#page-info').textContent = t('Seite {page} von {pages}', { page: page + 1, pages: doc.pages.length });
   $('#btn-page-prev').disabled = page === 0;
   $('#btn-page-next').disabled = page >= doc.pages.length - 1;
   renderMissing(doc.missing);
@@ -47,10 +51,10 @@ function renderMissing(missing) {
       b.type = 'button';
       b.className = 'chip';
       b.textContent = ch;
-      b.title = `„${ch}“ jetzt zeichnen`;
+      b.title = t('„{ch}“ jetzt zeichnen', { ch });
       b.addEventListener('click', () => {
+        goTo('font');
         selectChar(ch);
-        $('#section-letters').scrollIntoView({ behavior: 'smooth' });
       });
       return b;
     })
@@ -61,10 +65,10 @@ function renderMissing(missing) {
 function initText() {
   const ta = $('#text');
   ta.value = state.text;
-  const count = () => ($('#char-count').textContent = `${ta.value.length} Zeichen`);
+  const count = () => ($('#char-count').textContent = t('{n} Zeichen', { n: ta.value.length }));
   count();
   ta.addEventListener('input', () => { setText(ta.value); count(); });
-  $('#btn-sample').addEventListener('click', () => { ta.value = SAMPLE_TEXT; setText(ta.value); count(); });
+  $('#btn-sample').addEventListener('click', () => { ta.value = lang === 'de' ? SAMPLE_TEXT : t('BEISPIELTEXT'); setText(ta.value); count(); });
   $('#btn-clear-text').addEventListener('click', () => { ta.value = ''; setText(''); count(); ta.focus(); });
 }
 
@@ -80,31 +84,31 @@ function initPreview() {
     const btn = e.currentTarget;
     render();
     if (doc.missing.length && Object.keys(state.glyphs).length) {
-      const ok = confirm(`Diese Zeichen sind noch nicht gezeichnet: ${doc.missing.join(' ')}\n\nIn der PDF erscheinen sie in Ersatzschrift, in Samsung Notes fehlen sie. Trotzdem exportieren?`);
+      const ok = confirm(t('Diese Zeichen sind noch nicht gezeichnet: {chars}\n\nIn der PDF erscheinen sie in Ersatzschrift, in Samsung Notes fehlen sie. Trotzdem exportieren?', { chars: doc.missing.join(' ') }));
       if (!ok) return;
     }
     btn.disabled = true;
     try {
-      const r = await exportPdf(doc, state.glyphs, state.settings, (p) => (btn.textContent = `PDF … ${Math.round(p * 100)} %`));
-      toast(r.samsung ? 'PDF erstellt (mit Samsung-Notes-Daten)' : 'PDF erstellt');
+      const r = await exportPdf(doc, state.glyphs, state.settings, (p) => (btn.textContent = t('PDF … {p} %', { p: Math.round(p * 100) })));
+      toast(r.samsung ? t('PDF erstellt (mit Samsung-Notes-Daten)') : t('PDF erstellt'));
     } catch (err) {
       toast(err.message, { error: true });
     } finally {
       btn.disabled = false;
-      btn.textContent = 'PDF herunterladen';
+      btn.textContent = t('PDF herunterladen');
     }
   });
   $('#btn-sdocx').addEventListener('click', async (e) => {
     const btn = e.currentTarget;
     render();
     if (doc.missing.length) {
-      const ok = confirm(`Diese Zeichen sind noch nicht gezeichnet und fehlen in der Samsung-Notes-Datei: ${doc.missing.join(' ')}\n\nTrotzdem exportieren?`);
+      const ok = confirm(t('Diese Zeichen sind noch nicht gezeichnet und fehlen in der Samsung-Notes-Datei: {chars}\n\nTrotzdem exportieren?', { chars: doc.missing.join(' ') }));
       if (!ok) return;
     }
     btn.disabled = true;
     try {
       const r = await exportSamsungNotes(doc, state.glyphs, state.settings);
-      toast(`Samsung-Notes-Datei erstellt (${r.strokeCount} Striche)`);
+      toast(t('Samsung-Notes-Datei erstellt ({n} Striche)', { n: r.strokeCount }));
     } catch (err) {
       toast(err.message, { error: true });
     } finally {
@@ -115,13 +119,13 @@ function initPreview() {
     const btn = e.currentTarget;
     render();
     if (doc.missing.length) {
-      const ok = confirm(`Diese Zeichen sind noch nicht gezeichnet und fehlen in der Notability-Notiz: ${doc.missing.join(' ')}\n\nTrotzdem exportieren?`);
+      const ok = confirm(t('Diese Zeichen sind noch nicht gezeichnet und fehlen in der Notability-Notiz: {chars}\n\nTrotzdem exportieren?', { chars: doc.missing.join(' ') }));
       if (!ok) return;
     }
     btn.disabled = true;
     try {
       const r = await exportNotability(doc, state.glyphs, state.settings);
-      toast(`Notability-Notiz erstellt (${r.strokeCount} Striche)`);
+      toast(t('Notability-Notiz erstellt ({n} Striche)', { n: r.strokeCount }));
     } catch (err) {
       toast(err.message, { error: true });
     } finally {
@@ -139,8 +143,8 @@ function initExportSwatches() {
     b.type = 'button';
     b.className = 'swatch';
     b.style.setProperty('--c', color);
-    b.title = name;
-    b.setAttribute('aria-label', name);
+    b.title = t(name);
+    b.setAttribute('aria-label', t(name));
     b.dataset.color = color;
     b.addEventListener('click', () => setSetting('inkColor', color));
     return b;
@@ -148,8 +152,8 @@ function initExportSwatches() {
   const custom = document.createElement('input');
   custom.type = 'color';
   custom.className = 'swatch-custom';
-  custom.title = 'Eigene Farbe';
-  custom.setAttribute('aria-label', 'Eigene Farbe');
+  custom.title = t('Eigene Farbe');
+  custom.setAttribute('aria-label', t('Eigene Farbe'));
   custom.addEventListener('input', () => setSetting('inkColor', custom.value));
   box.append(...buttons, custom);
   const sync = () => {
@@ -170,24 +174,26 @@ function initBackup() {
     if (!f) return;
     try {
       importGlyphs(JSON.parse(await f.text()), { merge: true });
-      toast('Handschrift geladen');
+      toast(t('Handschrift geladen'));
     } catch (err) {
-      toast(`Import fehlgeschlagen: ${err.message}`, { error: true });
+      toast(t('Import fehlgeschlagen: {msg}', { msg: err.message }), { error: true });
     }
   });
   $('#btn-wipe').addEventListener('click', () => {
-    if (confirm('Wirklich alle gezeichneten Buchstaben löschen? Das kann nicht rückgängig gemacht werden.')) {
+    if (confirm(t('Wirklich alle gezeichneten Buchstaben löschen? Das kann nicht rückgängig gemacht werden.'))) {
       clearGlyphs();
-      toast('Alle Buchstaben gelöscht');
+      toast(t('Alle Buchstaben gelöscht'));
     }
   });
 }
 
-on('storage-error', () => toast('Speicher voll: Bitte Handschrift exportieren.', { error: true }));
+on('storage-error', () => toast(t('Speicher voll: Bitte Handschrift exportieren.'), { error: true }));
 on('glyphs', () => scheduleRender());
 on('settings', () => scheduleRender(40));
 on('text', () => scheduleRender());
 
+translateDom();
+initNav();
 initLetters();
 initSettings($('#settings'));
 initText();
@@ -195,4 +201,5 @@ initPreview();
 initBackup();
 initPwa();
 initScan();
+initAppSettings();
 render();

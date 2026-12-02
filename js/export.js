@@ -1,4 +1,5 @@
 // Export: PDF (Samsung-Notes-kompatibel), Samsung-Notes-Datei, PNG, Handschrift als JSON.
+import { t } from './i18n.js';
 import { renderPageToCanvas } from './renderer.js';
 import { buildSdocx } from './sdocx.js';
 import { buildCompatiblePdf, canvasesToPdf } from './pdf-writer.js';
@@ -57,7 +58,7 @@ export async function exportPng(doc, pageIndex, glyphs, settings) {
 /** Samsung Notes: echte Stiftstriche, in Samsung Notes einzeln radierbar. */
 export async function exportSamsungNotes(doc, glyphs, settings) {
   const result = await buildSdocx(doc, glyphs, settings);
-  if (!result.strokeCount) throw new Error('Keine gezeichneten Buchstaben im Text');
+  if (!result.strokeCount) throw new Error(t('Keine gezeichneten Buchstaben im Text'));
   await saveBlob(new Blob([result.bytes], { type: 'application/octet-stream' }), 'Handschrift.sdocx');
   return result;
 }
@@ -67,7 +68,7 @@ export async function exportNotability(doc, glyphs, settings) {
   const d = new Date();
   const name = `Handschrift ${String(d.getDate()).padStart(2, '0')}.${String(d.getMonth() + 1).padStart(2, '0')}.${d.getFullYear()}`;
   const result = await buildNotability(doc, glyphs, settings, name);
-  if (!result.strokeCount) throw new Error('Keine gezeichneten Buchstaben im Text');
+  if (!result.strokeCount) throw new Error(t('Keine gezeichneten Buchstaben im Text'));
   await saveBlob(new Blob([result.bytes], { type: 'application/octet-stream' }), `${name}.note`);
   return result;
 }

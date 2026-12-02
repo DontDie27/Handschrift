@@ -1,4 +1,5 @@
 // Installierbare Web-App (PWA): Offline-Betrieb, Installieren-Knopf, iOS-Hinweis, dauerhafter Speicher.
+import { t } from './i18n.js';
 import { toast } from './ui-toast.js';
 
 const isStandalone = () =>
@@ -26,7 +27,7 @@ export function initPwa() {
     e.preventDefault();
     deferred = e;
     if (dismissed()) return;
-    text.textContent = 'Als App installieren: startet wie eine echte App und funktioniert offline.';
+    text.textContent = t('Als App installieren: startet wie eine echte App und funktioniert offline.');
     btn.hidden = false;
     bar.hidden = false;
   });
@@ -37,11 +38,11 @@ export function initPwa() {
     deferred = null;
     bar.hidden = true;
   });
-  window.addEventListener('appinstalled', () => { bar.hidden = true; toast('App installiert'); });
+  window.addEventListener('appinstalled', () => { bar.hidden = true; toast(t('App installiert')); });
 
   // iPhone/iPad: Safari kann nicht per Knopf installieren, also Anleitung zeigen
   if (isIOS() && !isStandalone() && !dismissed()) {
-    text.innerHTML = 'Als App nutzen: in Safari auf <strong>Teilen</strong> <span aria-hidden="true">⎋</span> tippen, dann <strong>„Zum Home-Bildschirm“</strong>.';
+    text.textContent = t('Als App nutzen: in Safari auf Teilen ⎋ tippen, dann „Zum Home-Bildschirm“.');
     btn.hidden = true;
     bar.hidden = false;
   }

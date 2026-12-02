@@ -1,5 +1,6 @@
 // Zentraler Zustand + Persistenz (localStorage) + einfacher Event-Bus.
 // Module hören mit on('glyphs' | 'settings' | 'text', fn) auf Änderungen.
+import { t } from './i18n.js';
 import { DEFAULT_SETTINGS } from './settings.js';
 
 const KEYS = { glyphs: 'hs.glyphs.v1', settings: 'hs.settings.v1', text: 'hs.text.v1', presets: 'hs.presets.v1' };
@@ -72,7 +73,7 @@ export function clearGlyphs() {
 }
 export function importGlyphs(data, { merge = true } = {}) {
   const incoming = data.glyphs ?? data;
-  if (typeof incoming !== 'object' || Array.isArray(incoming)) throw new Error('Ungültige Datei');
+  if (typeof incoming !== 'object' || Array.isArray(incoming)) throw new Error(t('Ungültige Datei'));
   if (!merge) state.glyphs = {};
   for (const [ch, variants] of Object.entries(incoming)) {
     if (!Array.isArray(variants)) continue;

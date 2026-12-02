@@ -1,4 +1,5 @@
 // Abschnitt 1: Buchstaben zeichnen und verwalten.
+import { t } from './i18n.js';
 import { CHAR_GROUPS, ALL_CHARS, groupOf } from './alphabet.js';
 import { state, on, addVariant, replaceVariant, removeVariant } from './store.js';
 import { DrawingPad } from './drawing.js';
@@ -95,7 +96,7 @@ function renderTabs() {
       b.className = 'tab' + (g.id === activeGroup ? ' active' : '');
       b.setAttribute('role', 'tab');
       b.setAttribute('aria-selected', g.id === activeGroup);
-      b.innerHTML = `<span>${g.label}</span><small>${done}/${g.chars.length}</small>`;
+      b.innerHTML = `<span>${t(g.label)}</span><small>${done}/${g.chars.length}</small>`;
       b.addEventListener('click', () => { activeGroup = g.id; renderTabs(); renderGrid(); });
       return b;
     })
@@ -110,7 +111,7 @@ function renderGrid() {
       const b = document.createElement('button');
       b.type = 'button';
       b.className = 'tile' + (count ? ' done' : '') + (ch === currentChar ? ' current' : '');
-      b.title = count ? `${ch}: ${count} Variante(n)` : `${ch}: noch nicht gezeichnet`;
+      b.title = count ? t('{ch}: {n} Variante(n)', { ch, n: count }) : t('{ch}: noch nicht gezeichnet', { ch });
       b.textContent = ch;
       if (count > 1) {
         const badge = document.createElement('span');
@@ -128,8 +129,8 @@ function renderVariants() {
   const vars = state.glyphs[currentChar] ?? [];
   const wrap = $('#variants');
   $('#variants-title').textContent = vars.length
-    ? `Gespeicherte Varianten von „${currentChar}“ (${vars.length})`
-    : `Noch keine Variante von „${currentChar}“, mehrere Varianten wirken natürlicher.`;
+    ? t('Gespeicherte Varianten von „{ch}“ ({n})', { ch: currentChar, n: vars.length })
+    : t('Noch keine Variante von „{ch}“, mehrere Varianten wirken natürlicher.', { ch: currentChar });
   wrap.replaceChildren(
     ...vars.map((v, i) => {
       const item = document.createElement('div');
@@ -137,15 +138,15 @@ function renderVariants() {
       const edit = document.createElement('button');
       edit.type = 'button';
       edit.className = 'variant-thumb';
-      edit.title = 'Bearbeiten';
+      edit.title = t('Bearbeiten');
       const c = document.createElement('canvas');
       edit.append(c);
       edit.addEventListener('click', () => startEdit(i));
       const del = document.createElement('button');
       del.type = 'button';
       del.className = 'variant-del';
-      del.title = 'Variante löschen';
-      del.setAttribute('aria-label', `Variante ${i + 1} löschen`);
+      del.title = t('Variante löschen');
+      del.setAttribute('aria-label', t('Variante {n} löschen', { n: i + 1 }));
       del.textContent = '×';
       del.addEventListener('click', () => {
         if (editingIndex === i) { editingIndex = null; pad.clear(); }
@@ -160,7 +161,7 @@ function renderVariants() {
 
 function renderProgress() {
   const done = ALL_CHARS.filter((c) => state.glyphs[c]?.length).length;
-  $('#progress-text').textContent = `${done} von ${ALL_CHARS.length} Zeichen gezeichnet`;
+  $('#progress-text').textContent = t('{n} von {total} Zeichen gezeichnet', { n: done, total: ALL_CHARS.length });
   $('#progress-bar').style.width = `${(done / ALL_CHARS.length) * 100}%`;
 }
 
@@ -180,11 +181,11 @@ function cancelOrClear() {
 function updateButtons() {
   $('#btn-save').disabled = pad.isEmpty;
   $('#btn-undo').disabled = pad.isEmpty;
-  $('#btn-save').textContent = editingIndex !== null ? 'Änderung speichern' : 'Speichern';
-  $('#btn-clear').textContent = editingIndex !== null ? 'Abbrechen' : 'Löschen';
+  $('#btn-save').textContent = t(editingIndex !== null ? 'Änderung speichern' : 'Speichern');
+  $('#btn-clear').textContent = t(editingIndex !== null ? 'Abbrechen' : 'Löschen');
   const hint = $('#edit-hint');
   hint.hidden = editingIndex === null;
-  if (editingIndex !== null) hint.textContent = `Variante ${editingIndex + 1} wird bearbeitet`;
+  if (editingIndex !== null) hint.textContent = t('Variante {n} wird bearbeitet', { n: editingIndex + 1 });
 }
 
 function save() {
@@ -192,7 +193,7 @@ function save() {
   const variant = normalizeStrokes(pad.strokes);
   if (editingIndex !== null) replaceVariant(currentChar, editingIndex, variant);
   else addVariant(currentChar, variant);
-  toast(`„${currentChar}“ gespeichert`);
+  toast(t('„{ch}“ gespeichert', { ch: currentChar }));
   editingIndex = null;
   pad.clear();
   if (quickMode) jumpToNextMissing();
@@ -210,13 +211,14 @@ function jumpToNextMissing() {
     const ch = ALL_CHARS[(start + k) % ALL_CHARS.length];
     if (!state.glyphs[ch]?.length) return selectChar(ch);
   }
-  toast('Alle Zeichen sind gezeichnet 🎉');
+  toast(t('Alle Zeichen sind gezeichnet 🎉'));
   selectChar(currentChar);
 }
 
 function onKey(e) {
   const t = e.target;
   if (t.closest('input, textarea, select, [contenteditable]')) return;
+  if ($('#view-font').hidden) return; // nur im Bereich „Meine Schrift“
   if (!$('#section-letters').contains(t) && t !== document.body) return;
   if (e.key === 'Enter') { e.preventDefault(); save(); }
   else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); pad.undo(); }

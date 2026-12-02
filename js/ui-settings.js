@@ -1,9 +1,10 @@
 // Abschnitt 3: Einstellungen, automatisch aus SETTINGS_SCHEMA erzeugt.
+import { t, numberLocale } from './i18n.js';
 import { SETTINGS_SCHEMA, PRESETS, matchingPreset } from './settings.js';
 import { state, on, setSetting, resetSettings, applyPreset, saveCustomPreset, deleteCustomPreset } from './store.js';
 import { toast } from './ui-toast.js';
 
-const fmtNum = (v) => Number(v).toLocaleString('de-DE', { maximumFractionDigits: 2 });
+const fmtNum = (v) => Number(v).toLocaleString(numberLocale, { maximumFractionDigits: 2 });
 
 const sameValues = (values, settings) => Object.entries(values).every(([k, v]) => settings[k] === v);
 
@@ -18,19 +19,19 @@ function initPresets() {
     const b = document.createElement('button');
     b.type = 'button';
     b.className = 'tab' + (custom ? ' custom' : '');
-    b.title = custom ? 'Eigenes Preset' : p.hint;
-    b.append(p.label);
+    b.title = custom ? t('Eigenes Preset') : t(p.hint);
+    b.append(custom ? p.label : t(p.label));
     b.addEventListener('click', () => applyPreset(p.values));
     if (custom) {
       const del = document.createElement('span');
       del.className = 'tab-del';
       del.textContent = '×';
-      del.title = `„${p.label}“ löschen`;
+      del.title = t('„{name}“ löschen', { name: p.label });
       del.setAttribute('role', 'button');
-      del.setAttribute('aria-label', `Preset ${p.label} löschen`);
+      del.setAttribute('aria-label', t('Preset {name} löschen', { name: p.label }));
       del.addEventListener('click', (e) => {
         e.stopPropagation();
-        if (confirm(`Preset „${p.label}“ löschen?`)) deleteCustomPreset(p.id);
+        if (confirm(t('Preset „{name}“ löschen?', { name: p.label }))) deleteCustomPreset(p.id);
       });
       b.append(del);
     }
@@ -56,23 +57,23 @@ function initPresets() {
       if (on && !activeEntry) activeEntry = e;
     }
     hint.textContent = !activeEntry
-      ? 'Eigene Einstellungen (kein Preset aktiv). Mit Namen speichern, um sie wiederzuverwenden.'
-      : activeEntry.custom ? `Eigenes Preset „${activeEntry.p.label}“ (nur auf diesem Gerät gespeichert).` : activeEntry.p.hint;
+      ? t('Eigene Einstellungen (kein Preset aktiv). Mit Namen speichern, um sie wiederzuverwenden.')
+      : activeEntry.custom ? t('Eigenes Preset „{name}“ (nur auf diesem Gerät gespeichert).', { name: activeEntry.p.label }) : t(activeEntry.p.hint);
   }
 
   form.addEventListener('submit', (e) => {
     e.preventDefault();
     const label = nameInput.value.trim();
     if (!label) { nameInput.focus(); return; }
-    if (PRESETS.some((p) => p.label.toLowerCase() === label.toLowerCase())) {
-      toast('Diesen Namen hat schon ein fertiges Preset', { error: true });
+    if (PRESETS.some((p) => [p.label, t(p.label)].some((l) => l.toLowerCase() === label.toLowerCase()))) {
+      toast(t('Diesen Namen hat schon ein fertiges Preset'), { error: true });
       return;
     }
     const exists = state.customPresets.some((p) => p.label.toLowerCase() === label.toLowerCase());
-    if (exists && !confirm(`„${label}“ gibt es schon. Mit den aktuellen Einstellungen überschreiben?`)) return;
+    if (exists && !confirm(t('„{name}“ gibt es schon. Mit den aktuellen Einstellungen überschreiben?', { name: label }))) return;
     saveCustomPreset(label);
     nameInput.value = '';
-    toast(exists ? `„${label}“ aktualisiert` : `Preset „${label}“ gespeichert`);
+    toast(exists ? t('„{name}“ aktualisiert', { name: label }) : t('Preset „{name}“ gespeichert', { name: label }));
   });
 
   render();
@@ -88,7 +89,7 @@ export function initSettings(container) {
   for (const group of groups) {
     const section = document.createElement('fieldset');
     section.className = 'settings-group';
-    section.innerHTML = `<legend>${group}</legend>`;
+    section.innerHTML = `<legend>${t(group)}</legend>`;
     for (const field of SETTINGS_SCHEMA.filter((f) => f.group === group)) {
       const { el, refresh } = buildField(field);
       section.append(el);
@@ -98,7 +99,7 @@ export function initSettings(container) {
   }
 
   document.querySelector('#btn-reset-settings').addEventListener('click', () => {
-    if (confirm('Alle Einstellungen auf Standard zurücksetzen?')) resetSettings();
+    if (confirm(t('Alle Einstellungen auf Standard zurücksetzen?'))) resetSettings();
   });
   on('settings', () => refreshers.forEach((r) => r()));
 }
@@ -109,11 +110,11 @@ function buildField(f) {
   row.className = `field field-${f.type}`;
 
   if (f.type === 'range') {
-    row.innerHTML = `<label for="${id}"><span>${f.label}</span><output id="${id}-out"></output></label>
+    row.innerHTML = `<label for="${id}"><span>${t(f.label)}</span><output id="${id}-out"></output></label>
       <input type="range" id="${id}" min="${f.min}" max="${f.max}" step="${f.step}">`;
     const input = row.querySelector('input');
     const out = row.querySelector('output');
-    const show = (v) => (out.textContent = f.format ? f.format(v) : `${fmtNum(v)}${f.unit ? ' ' + f.unit : ''}`);
+    const show = (v) => (out.textContent = f.format ? t(f.format(v)) : `${fmtNum(v)}${f.unit ? ' ' + f.unit : ''}`);
     input.addEventListener('input', () => {
       show(input.value);
       setSetting(f.key, Number(input.value));
@@ -127,9 +128,9 @@ function buildField(f) {
   }
 
   if (f.type === 'select') {
-    row.innerHTML = `<label for="${id}"><span>${f.label}</span></label><select id="${id}"></select>`;
+    row.innerHTML = `<label for="${id}"><span>${t(f.label)}</span></label><select id="${id}"></select>`;
     const sel = row.querySelector('select');
-    for (const [value, label] of Object.entries(f.options)) sel.add(new Option(label, value));
+    for (const [value, label] of Object.entries(f.options)) sel.add(new Option(t(label), value));
     sel.addEventListener('change', () => setSetting(f.key, sel.value));
     const refresh = () => (sel.value = state.settings[f.key]);
     refresh();
@@ -137,7 +138,7 @@ function buildField(f) {
   }
 
   if (f.type === 'color') {
-    row.innerHTML = `<label><span>${f.label}</span><output></output></label><div class="swatches"></div>`;
+    row.innerHTML = `<label><span>${t(f.label)}</span><output></output></label><div class="swatches"></div>`;
     const out = row.querySelector('output');
     const box = row.querySelector('.swatches');
     const buttons = f.swatches.map(([color, name]) => {
@@ -145,8 +146,8 @@ function buildField(f) {
       b.type = 'button';
       b.className = 'swatch';
       b.style.setProperty('--c', color);
-      b.title = name;
-      b.setAttribute('aria-label', name);
+      b.title = t(name);
+      b.setAttribute('aria-label', t(name));
       b.dataset.color = color;
       b.addEventListener('click', () => setSetting(f.key, color));
       return b;
@@ -154,8 +155,8 @@ function buildField(f) {
     const custom = document.createElement('input');
     custom.type = 'color';
     custom.className = 'swatch-custom';
-    custom.title = 'Eigene Farbe';
-    custom.setAttribute('aria-label', 'Eigene Farbe');
+    custom.title = t('Eigene Farbe');
+    custom.setAttribute('aria-label', t('Eigene Farbe'));
     custom.addEventListener('input', () => setSetting(f.key, custom.value));
     box.append(...buttons, custom);
     const refresh = () => {
