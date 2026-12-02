@@ -1,7 +1,7 @@
 // Export: PDF (Samsung-Notes-kompatibel), Samsung-Notes-Datei, PNG, Handschrift als JSON.
 import { t } from './i18n.js';
 import { renderPageToCanvas } from './renderer.js';
-import { buildSdocx } from './sdocx.js';
+import { buildSdocx, zipStore } from './sdocx.js';
 import { buildCompatiblePdf, canvasesToPdf } from './pdf-writer.js';
 import { SHEET, drawTemplate } from './scan-template.js';
 import { buildNotability } from './notability.js';
@@ -49,10 +49,32 @@ export async function exportPdf(doc, glyphs, settings, onProgress) {
   return result;
 }
 
-export async function exportPng(doc, pageIndex, glyphs, settings) {
-  const canvas = renderPageToCanvas(doc, pageIndex, glyphs, settings, 300 / 25.4);
-  const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/png'));
-  await saveBlob(blob, `handschrift-seite-${pageIndex + 1}.png`);
+/** Alle Seiten als PNG (300 dpi). Mehrere Seiten: Android einzeln, Handy übers Teilen-Menü, sonst als ZIP. */
+export async function exportPng(doc, glyphs, settings, onProgress) {
+  const files = [];
+  for (let i = 0; i < doc.pages.length; i++) {
+    const canvas = renderPageToCanvas(doc, i, glyphs, settings, 300 / 25.4);
+    const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/png'));
+    files.push(new File([blob], `handschrift-seite-${i + 1}.png`, { type: 'image/png' }));
+    onProgress?.((i + 1) / doc.pages.length);
+    await new Promise((r) => setTimeout(r));
+  }
+  if (files.length === 1) return saveBlob(files[0], files[0].name);
+  if (window.AndroidBridge?.saveFile) {
+    for (const f of files) await saveBlob(f, f.name);
+    return;
+  }
+  if (matchMedia('(pointer: coarse)').matches && navigator.canShare?.({ files })) {
+    try {
+      await navigator.share({ files });
+      return;
+    } catch (err) {
+      if (err.name === 'AbortError') return;
+    }
+  }
+  const entries = await Promise.all(files.map(async (f) => ({ name: f.name, data: new Uint8Array(await f.arrayBuffer()) })));
+  const zip = zipStore(entries).result();
+  await saveBlob(new Blob([zip], { type: 'application/zip' }), 'handschrift-seiten.zip');
 }
 
 /** Samsung Notes: echte Stiftstriche, in Samsung Notes einzeln radierbar. */

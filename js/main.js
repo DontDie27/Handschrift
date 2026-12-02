@@ -76,9 +76,19 @@ function initPreview() {
   $('#btn-page-prev').addEventListener('click', () => { page--; render(); });
   $('#btn-page-next').addEventListener('click', () => { page++; render(); });
   $('#btn-shuffle').addEventListener('click', () => setSetting('seed', (state.settings.seed + 1) % 1e9));
-  $('#btn-png').addEventListener('click', () => {
+  $('#btn-png').addEventListener('click', async (e) => {
+    const btn = e.currentTarget;
+    const label = btn.textContent;
     render();
-    exportPng(doc, page, state.glyphs, state.settings);
+    btn.disabled = true;
+    try {
+      await exportPng(doc, state.glyphs, state.settings, (p) => (btn.textContent = t('PNG … {p} %', { p: Math.round(p * 100) })));
+    } catch (err) {
+      toast(err.message, { error: true });
+    } finally {
+      btn.disabled = false;
+      btn.textContent = label;
+    }
   });
   $('#btn-pdf').addEventListener('click', async (e) => {
     const btn = e.currentTarget;
