@@ -10,7 +10,7 @@
 import { PAD, normalizeStrokes, drawStroke } from './glyph.js';
 
 export const CURSIVE_CHARS = Array.from('abcdefghijklmnopqrstuvwxyzäöüß');
-export const TOP_EXIT = new Set(Array.from('ovwbö'));
+export const TOP_EXIT = new Set(Array.from('ovwbrö'));
 export const FORMS = ['n', 'o', 's'];
 export const FORM_LABEL = { n: 'Normal', o: 'Anschluss oben', s: 'Wortanfang' };
 export const FORM_GUIDE = { n: 'u_u', o: 'o_o', s: '_u' };

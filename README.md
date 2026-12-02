@@ -108,7 +108,7 @@ mit verbundener Schreibschrift. Die Strich-Umwandlung teilen sich beide Scan-Art
 ## Schreibschrift (`js/cursive.js`)
 
 Für die 30 Kleinbuchstaben gibt es je drei Formen, gespeichert unter `cur:<Zeichen>:<Form>`:
-**Normal** (Anschluss unten, geschrieben zwischen „u_u“), **Anschluss oben** (nach o, v, w, b, ö,
+**Normal** (Anschluss unten, geschrieben zwischen „u_u“), **Anschluss oben** (nach o, v, w, b, r, ö,
 zwischen „o_o“) und **Wortanfang** (vor „_u“). Großbuchstaben, Ziffern und Satzzeichen bleiben
 Druckschrift. Pro Form sind mehrere Varianten möglich.
 
@@ -146,6 +146,25 @@ Im Renderer kommen hinzu: zufällige Variante pro Vorkommen, leichtes organische
 (Neigung, Größe, Grundlinie), Glättung (Chaikin) und Drucksimulation – Abstriche dicker,
 Aufstriche dünner (Einstellung „Strichstärke variieren“, `inkFlow`).
 
+### Verbindungen (`js/ligature.js`)
+
+Die gezeichneten Buchstaben bleiben unverändert, neu berechnet wird nur der Übergang von
+Buchstabe N zu N+1:
+
+- **Ausstieg:** unten auf der Grundlinie (a, c, d, e, h, i, k, l, m, n, t, u …, steigt als Girlande auf),
+  oben auf x-Höhe (b, o, r, v, w, ö – fällt nie zur Grundlinie ab, höchstens leicht durchhängend),
+  Unterlängen-Schleife (g, j, y, z – geht fließend in den nächsten Aufstrich über).
+- **Einstieg:** oben (i, j, m, n, p, r, u, v, w, x, y), Oberlänge (b, f, h, k, l, t – langer diagonaler
+  Aufstrich), Oval (a, c, d, g, o, q – Verbindung bis zur Rundung oben rechts, dort Umkehrpunkt,
+  der eigene Anlauf des Buchstabens wird ersetzt).
+- **Kurve:** kubische Bézierkurve, Kontrollpunkte exakt auf der Verlängerung der End- bzw.
+  Startrichtung (G1-stetig, keine Knicke); nur ihre Länge wird je nach Typ angepasst.
+- **Abstand:** Verbindungen oben und Oval-Einstiege ca. 25 % enger als Grundlinie → Oberlänge.
+- **Stift absetzen** nach Großbuchstaben, s, x, z; der nächste Buchstabe steht trotzdem eng daneben.
+
+Bei der Vorlage „Samsung Notes liniert“ steht die Schrift mittig zwischen den Linien statt auf der
+unteren Linie (nur dort; andere Papiere unverändert).
+
 ## Dateistruktur
 
 | Datei | Aufgabe |
@@ -160,6 +179,7 @@ Aufstriche dünner (Einstellung „Strichstärke variieren“, `inkFlow`).
 | `js/naturalize.js` | Angleichung von Grundlinie und Größe aus den eigenen Maßen |
 | `js/notability.js` | Notability-Notiz (.note) mit Bézier-Stiftstrichen |
 | `js/cursive.js` | Schreibschrift: Formen, Hilfsbuchstaben, Ausschneiden, Skelett-Weg |
+| `js/ligature.js` | Verbindungen: Aus-/Einstiegstypen, Kerning, Stift absetzen, Bézier-Übergang |
 | `js/glyph-prep.js` | Aufbereitung beim Schreiben: Ein-/Ausgang, Punkte, Top-Joins, Ersatz-Striche |
 | `js/glyph.js` | Geometrie: Hilfslinien, Normalisierung, Strich-Rendering |
 | `js/renderer.js` | Layout (Text → Positionen) und Seitenrendering |

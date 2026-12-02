@@ -8,6 +8,7 @@ import { drawStroke } from './glyph.js';
 import { measureHandwriting, normalizeGlyph } from './naturalize.js';
 import { isCursiveChar, formFor, key as cursiveKey } from './cursive.js';
 import { prepareVariant, fallbackGlyph, typicalPenWidth } from './glyph-prep.js';
+import { exitType, entryType, liftsAfter, gapFactor, ovalEntry, ligature } from './ligature.js';
 
 /** Ersatzzeichen aus der Systemschrift (Schlüssel „__fb:<Zeichen>“), vom Layout befüllt. */
 const synthGlyphs = new Map();
@@ -54,6 +55,14 @@ export function layoutDocument(text, glyphs, s) {
   let page = null;
   let lineIdx = 0, x = 0, y = 0, lineStartX = 0, slope = 0, atLineStart = true;
   let marginDrift = 0, wavePhase = 0, wavePeriod = 80;
+  // Samsung-Notes-Linien: Schrift mittig zwischen die Linien setzen statt auf die untere Linie
+  let lineLift = 0;
+  if (s.paper === 'samsung-lined') {
+    const m0 = measureHandwriting(glyphs);
+    const xh = m0.xHeight > 0 ? m0.xHeight : 0.24, asc = m0.ascender > 0 ? m0.ascender : 0.48;
+    lineLift = (lineSpacing - ((xh + asc) / 2) * em) / 2;
+    lineLift = Math.max(0, Math.min(lineLift, lineSpacing - asc * em - 0.4, lineSpacing * 0.4));
+  }
 
   function newPage() {
     page = { items: [] };
@@ -62,7 +71,7 @@ export function layoutDocument(text, glyphs, s) {
   }
   function newLine() {
     if (!page || s.marginTop + lineIdx * lineSpacing > format.h - s.marginBottom) newPage();
-    y = s.marginTop + lineIdx * lineSpacing;
+    y = s.marginTop + lineIdx * lineSpacing - lineLift;
     lineIdx++;
     // Rand driftet langsam statt von Zeile zu Zeile zu springen
     marginDrift = Math.max(-1, Math.min(1, marginDrift * 0.7 + n() * 0.5));
@@ -106,6 +115,7 @@ export function layoutDocument(text, glyphs, s) {
       g.cursive = true;
       g.entryX = v.entry.pt[0] * ns * xs;
       g.exitX = v.exit.pt[0] * ns * xs;
+      g.v = v;
     }
     return g;
   }
@@ -125,7 +135,25 @@ export function layoutDocument(text, glyphs, s) {
   function wordItems(word) {
     const chars = Array.from(word);
     const items = chars.map((ch, i) => pickInWord(ch, chars[i - 1]));
-    items.forEach((g, i) => { g.joinPrev = i > 0 && !!g.cursive && !!items[i - 1].cursive; });
+    items.forEach((g, i) => {
+      const prev = items[i - 1];
+      const both = i > 0 && !!g.cursive && !!prev.cursive;
+      // Stift absetzen nach s, x, z (Großbuchstaben sind ohnehin nicht verbunden)
+      g.lift = both && liftsAfter(chars[i - 1]);
+      g.joinPrev = both && !g.lift;
+      g.joinX = g.entryX;
+      if (g.joinPrev) {
+        const ex = exitType(chars[i - 1]), en = entryType(chars[i]);
+        g.exitT = ex; g.entryT = en;
+        g.gapF = gapFactor(ex, en);
+        // Oval-Einstieg: Anlauf wird durch die Verbindung ersetzt, Abstand zur linken Oval-Kante
+        const ov = en === 'oval' ? ovalEntry(g.v) : null;
+        if (ov) { g.cut = ov.cut; g.joinX = ov.left * g.ns * g.xs; }
+      } else if (g.lift) {
+        g.gapF = 0.7;
+      }
+      delete g.v;
+    });
     return items;
   }
   // Kompaktes Kerning in Schreibschrift: kleiner Anschlussabstand, leicht variierend
@@ -135,7 +163,7 @@ export function layoutDocument(text, glyphs, s) {
   function width(items) {
     let right = 0, cursor = 0, exit = 0;
     items.forEach((g, i) => {
-      const left = g.joinPrev ? exit + joinGap - g.entryX * em : i ? cursor + s.letterSpacing : 0;
+      const left = g.joinPrev || g.lift ? exit + joinGap * g.gapF - g.joinX * em : i ? cursor + s.letterSpacing : 0;
       if (g.cursive) exit = left + g.exitX * em;
       cursor = left + g.adv * em;
       right = Math.max(right, cursor);
@@ -145,10 +173,12 @@ export function layoutDocument(text, glyphs, s) {
   function place(g) {
     const scale = 1 + n() * mess * 0.025;
     const join = g.joinPrev && !atLineStart;
-    const gx = join ? lastExit + joinGap * (1 + n() * shapeJ * 0.25) - g.entryX * em * scale : x + n() * mess * 0.08;
+    const close = (join || g.lift) && !atLineStart;
+    const gx = close ? lastExit + joinGap * g.gapF * (1 + n() * shapeJ * 0.25) - g.joinX * em * scale : x + n() * mess * 0.08;
     page.items.push({
       ...g,
       joinPrev: join,
+      cut: join ? g.cut : 0,
       em,
       scale,
       x: gx,
@@ -252,28 +282,6 @@ export function itemStrokes(it, variant, k) {
 /** Orientiert einen Strich so, dass `end` (0 = Anfang, 1 = Ende) am Anfang liegt. */
 const startAt = (st, end) => (end === 0 ? { ...st, points: [...st.points] } : { ...st, points: [...st.points].reverse() });
 
-/** Weicher Verbindungsbogen (kubische Bézierkurve entlang der Schreibrichtung). */
-function bridge(a, b, step) {
-  const p = a.points[a.points.length - 1], q = b.points[0];
-  const back = a.points[Math.max(0, a.points.length - 4)], fwd = b.points[Math.min(b.points.length - 1, 3)];
-  const d = Math.hypot(q[0] - p[0], q[1] - p[1]);
-  const unit = (u, v) => { const l = Math.hypot(v[0] - u[0], v[1] - u[1]) || 1; return [(v[0] - u[0]) / l, (v[1] - u[1]) / l]; };
-  const t1 = unit(back, p), t2 = unit(q, fwd);
-  const c1 = [p[0] + t1[0] * d * 0.4, p[1] + t1[1] * d * 0.4];
-  const c2 = [q[0] - t2[0] * d * 0.4, q[1] - t2[1] * d * 0.4];
-  const n = Math.max(2, Math.ceil(d / step));
-  const out = [];
-  for (let i = 1; i < n; i++) {
-    const t = i / n, u = 1 - t;
-    out.push([
-      u * u * u * p[0] + 3 * u * u * t * c1[0] + 3 * u * t * t * c2[0] + t * t * t * q[0],
-      u * u * u * p[1] + 3 * u * u * t * c1[1] + 3 * u * t * t * c2[1] + t * t * t * q[1],
-      (p[2] ?? 0.5) * u + (q[2] ?? 0.5) * t,
-    ]);
-  }
-  return out;
-}
-
 /**
  * Alle Striche einer Seite in Pixeln (k = Pixel pro mm), Schreibschrift verbunden:
  * Ende eines Buchstabens + Bogen + Anfang des nächsten = ein durchgehender Strich.
@@ -296,7 +304,9 @@ export function pageStrokeList(page, glyphs, k) {
     const { entry, exit } = variant;
     let cur = startAt(strokes[entry.s], entry.end);
     if (it.joinPrev && open) {
-      cur = { width: (open.width + cur.width) / 2, points: [...open.points, ...bridge(open, cur, Math.max(0.5, 0.12 * k)), ...cur.points] };
+      if (it.cut) cur.points = cur.points.slice(it.cut); // Oval: Anlauf ersetzen, Start am Umkehrpunkt
+      const link = ligature(open, cur, { exitT: it.exitT, entryT: it.entryT, cusp: !!it.cut, emPx: it.em * k * it.scale, step: Math.max(0.5, 0.12 * k) });
+      cur = { width: (open.width + cur.width) / 2, points: [...open.points, ...link, ...cur.points] };
       open = null;
     } else flush();
     strokes.forEach((st, i) => { if (i !== entry.s && i !== exit.s) out.push(st); });

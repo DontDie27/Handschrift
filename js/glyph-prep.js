@@ -26,8 +26,18 @@ function bodyRange(strokes) {
     span.set(b, [Math.min(e[0], y), Math.max(e[1], y)]);
   }
   const tall = [...span].filter(([, [lo, hi]]) => hi - lo > 0.12).map(([b]) => b);
-  if (!tall.length) return null;
-  return [Math.min(...tall) * bin, (Math.max(...tall) + 1) * bin];
+  if (tall.length) return [Math.min(...tall) * bin, (Math.max(...tall) + 1) * bin];
+  // schräge Buchstaben (v, w, x): gröbere Spalten, relativ zur größten Höhe
+  const bin2 = 0.03, span2 = new Map();
+  for (const st of strokes) for (const [x, y] of st.points) {
+    const b = Math.floor(x / bin2);
+    const e = span2.get(b) ?? [y, y];
+    span2.set(b, [Math.min(e[0], y), Math.max(e[1], y)]);
+  }
+  const maxSpan = Math.max(0, ...[...span2.values()].map(([lo, hi]) => hi - lo));
+  if (maxSpan < 0.04) return null;
+  const tall2 = [...span2].filter(([, [lo, hi]]) => hi - lo > maxSpan * 0.4).map(([b]) => b);
+  return [Math.min(...tall2) * bin2, (Math.max(...tall2) + 1) * bin2];
 }
 
 /** Punkte (i, j, ä, ö, ü) ergänzen, falls zu wenige kleine Striche über der x-Höhe liegen. */
