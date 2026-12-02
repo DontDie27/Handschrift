@@ -46,6 +46,7 @@ export const SETTINGS_SCHEMA = [
 
   { group: 'Natürlichkeit', key: 'normalize', label: 'Grundlinie & Größe angleichen', type: 'range', min: 0, max: 1, step: 0.05, format: percent },
   { group: 'Natürlichkeit', key: 'shapeJitter', label: 'Formen & Abstände variieren', type: 'range', min: 0, max: 5, step: 0.5, format: levelLabel },
+  { group: 'Natürlichkeit', key: 'inkFlow', label: 'Strichstärke variieren', type: 'range', min: 0, max: 5, step: 0.5, format: levelLabel },
   { group: 'Natürlichkeit', key: 'baselineWave', label: 'Zeilen leicht wellen', type: 'range', min: 0, max: 5, step: 0.5, format: levelLabel },
 
   { group: 'Zeilen', key: 'lineSpacing', label: 'Zeilenabstand', type: 'range', min: 5, max: 20, step: 0.05, unit: 'mm' },
@@ -113,6 +114,7 @@ export function matchingPreset(settings) {
 
 export const DEFAULT_SETTINGS = {
   script: 'print',
+  inkFlow: 3,
   inkColor: '#1b2f8a',
   ...PRESETS[0].values,
   marginLeft: 20,

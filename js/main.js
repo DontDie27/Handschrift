@@ -94,7 +94,7 @@ function initPreview() {
     const btn = e.currentTarget;
     render();
     if (doc.missing.length && Object.keys(state.glyphs).length) {
-      const ok = confirm(t('Diese Zeichen sind noch nicht gezeichnet: {chars}\n\nIn der PDF erscheinen sie in Ersatzschrift, in Samsung Notes fehlen sie. Trotzdem exportieren?', { chars: doc.missing.join(' ') }));
+      const ok = confirm(t('Diese Zeichen sind noch nicht gezeichnet: {chars}\n\nSie erscheinen in einer Ersatz-Handschrift. Trotzdem exportieren?', { chars: doc.missing.join(' ') }));
       if (!ok) return;
     }
     btn.disabled = true;
@@ -112,7 +112,7 @@ function initPreview() {
     const btn = e.currentTarget;
     render();
     if (doc.missing.length) {
-      const ok = confirm(t('Diese Zeichen sind noch nicht gezeichnet und fehlen in der Samsung-Notes-Datei: {chars}\n\nTrotzdem exportieren?', { chars: doc.missing.join(' ') }));
+      const ok = confirm(t('Diese Zeichen sind noch nicht gezeichnet: {chars}\n\nSie erscheinen in einer Ersatz-Handschrift. Trotzdem exportieren?', { chars: doc.missing.join(' ') }));
       if (!ok) return;
     }
     btn.disabled = true;
@@ -129,7 +129,7 @@ function initPreview() {
     const btn = e.currentTarget;
     render();
     if (doc.missing.length) {
-      const ok = confirm(t('Diese Zeichen sind noch nicht gezeichnet und fehlen in der Notability-Notiz: {chars}\n\nTrotzdem exportieren?', { chars: doc.missing.join(' ') }));
+      const ok = confirm(t('Diese Zeichen sind noch nicht gezeichnet: {chars}\n\nSie erscheinen in einer Ersatz-Handschrift. Trotzdem exportieren?', { chars: doc.missing.join(' ') }));
       if (!ok) return;
     }
     btn.disabled = true;

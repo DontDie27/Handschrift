@@ -8,7 +8,7 @@
 //     Strichbreite per Distanztransformation messen → echte Stiftstriche (radierbar)
 import { t } from './i18n.js';
 import { SHEET, SHEET_CHARS, boxOrigin, CURSIVE_SHEET, cursiveCells } from './scan-template.js';
-import { PAD_W, JOIN, finalizeCursive, walkSkeleton, key as cursiveKey } from './cursive.js';
+import { PAD_W, joinFor, finalizeCursive, walkSkeleton, key as cursiveKey } from './cursive.js';
 import { densify } from './vectorize.js';
 import { PAD, normalizeStrokes } from './glyph.js';
 import { maskToPaths } from './vectorize.js';
@@ -243,16 +243,16 @@ function vectorize(px) {
 
 /** Schreibschrift-Feld → Variante: Tinte zwischen den Hilfsbuchstaben, ausgeschnitten wie beim Zeichnen. */
 const CW = 330, CH = 150; // Abtastung (entspricht Kasten 660 × 300)
-function vectorizeCursive(px, form) {
+function vectorizeCursive(px, form, ch) {
   const { m, count } = inkMask(px, CW, CH);
   if (count < 12) return null;
   const r = maskToPaths(m, CW, CH);
   if (!r) return null;
   const kx = PAD_W / CW, ky = PAD.size / CH;
   const paths = r.paths.map((p) => p.map(([x, y]) => [(x + 0.5) * kx, (y + 0.5) * ky, 0.5]));
-  const j = JOIN[form];
+  const j = joinFor(form, ch);
   const walked = walkSkeleton(paths, j.left ?? [0, PAD.size * 0.56], j.right, Math.max(20, r.width * ky * 2.5));
-  return finalizeCursive(walked.map((points) => ({ width: r.width * ky, points: densify(points, 1.5) })), form);
+  return finalizeCursive(walked.map((points) => ({ width: r.width * ky, points: densify(points, 1.5) })), form, ch);
 }
 
 /** Seitenkennung der Schreibschrift-Vorlage (0 = Druckschrift-Vorlage). */
@@ -295,7 +295,7 @@ export async function scanFile(file, onProgress) {
       const cells = cursiveCells(code);
       for (let i = 0; i < cells.length; i++) {
         const { ch, form, x, y } = cells[i];
-        const variant = vectorizeCursive(sampleBox(img, H, x, y, CURSIVE_SHEET.boxW, CURSIVE_SHEET.boxH, CW, CH, 0.4), form);
+        const variant = vectorizeCursive(sampleBox(img, H, x, y, CURSIVE_SHEET.boxW, CURSIVE_SHEET.boxH, CW, CH, 0.4), form, ch);
         if (variant) found.push({ char: cursiveKey(ch, form), variant });
         if (i % 6 === 5) {
           onProgress?.((pi + (i + 1) / cells.length) / pages.length);

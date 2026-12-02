@@ -29,6 +29,15 @@ export const JOIN = {
   s: { left: null, right: [510, MID] },
 };
 
+/**
+ * Anschlusspunkte je Buchstabe: Buchstaben, die oben enden (o, v, w, b, ö), werden auch oben
+ * aufgenommen; ihr Ausgang führt waagerecht auf x-Höhe in den nächsten Buchstaben (Top-Join).
+ */
+export function joinFor(form, ch) {
+  const j = JOIN[form];
+  return TOP_EXIT.has(ch) ? { left: j.left, right: [510, XH + 2], top: true } : j;
+}
+
 export const key = (ch, form) => `cur:${ch}:${form}`;
 export const isCursiveKey = (k) => k.startsWith('cur:');
 export const parseKey = (k) => { const [, ch, form] = k.split(':'); return { ch, form }; };
@@ -57,15 +66,21 @@ function oShape(x0, entryFrom, exitTo) {
 }
 
 /** Hilfsbuchstaben (blass) für eine Form, als Liste von Strichzügen. */
-export function guideStrokes(form) {
-  const j = JOIN[form];
-  if (form === 'n') return [uShape(40, true, true, j.left), uShape(560, true, false, null).map((p, i) => (i === 0 ? j.right : p))];
-  if (form === 'o') return [oShape(50, null, j.left), oShape(565, j.right, null)];
-  return [uShape(560, true, false, null).map((p, i) => (i === 0 ? j.right : p))];
+export function guideStrokes(form, ch = 'a') {
+  const j = joinFor(form, ch);
+  // Rechter Hilfsbuchstabe: Eingang unten (normal) oder waagerecht oben (nach o, v, w, b, ö)
+  const right = form === 'o' && !j.top
+    ? oShape(565, j.right, null)
+    : j.top
+      ? [j.right, [540, XH + 2], ...uShape(560, false, false, null)]
+      : uShape(560, true, false, null).map((p, i) => (i === 0 ? j.right : p));
+  if (form === 'n') return [uShape(40, true, true, j.left), right];
+  if (form === 'o') return [oShape(50, null, j.left), right];
+  return [right];
 }
 
 /** Hilfslinien + Hilfsbuchstaben + Anschlusspunkte zeichnen (ctx in Kasten-Koordinaten). */
-export function drawCursiveGuides(ctx, form, { guide = '#9aa7b8', base = '#2f6fde', width = PAD_W, height = S } = {}) {
+export function drawCursiveGuides(ctx, form, { guide = '#9aa7b8', base = '#2f6fde', width = PAD_W, height = S } = {}, ch = 'a') {
   const sy = height / S, sx = width / PAD_W;
   ctx.save();
   ctx.scale(sx, sy);
@@ -83,10 +98,11 @@ export function drawCursiveGuides(ctx, form, { guide = '#9aa7b8', base = '#2f6fd
   ctx.strokeStyle = guide;
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
-  for (const pts of guideStrokes(form)) drawStroke(ctx, { width: 5, points: pts.map(([x, y]) => [x, y, 0.5]) }, 1);
+  for (const pts of guideStrokes(form, ch)) drawStroke(ctx, { width: 5, points: pts.map(([x, y]) => [x, y, 0.5]) }, 1);
   ctx.globalAlpha = 1;
   ctx.fillStyle = base;
-  for (const p of [JOIN[form].left, JOIN[form].right]) {
+  const jj = joinFor(form, ch);
+  for (const p of [jj.left, jj.right]) {
     if (!p) continue;
     ctx.beginPath(); ctx.arc(p[0], p[1], 6, 0, Math.PI * 2); ctx.fill();
   }
@@ -100,8 +116,8 @@ export function drawCursiveGuides(ctx, form, { guide = '#9aa7b8', base = '#2f6fd
  * Was in die Hilfsbuchstaben hineinragt, wird abgeschnitten. Gespeichert werden zusätzlich
  * entry/exit: { s: Strich, end: 0 = Anfang | 1 = Ende, pt: [x, y] } (normalisiert).
  */
-export function finalizeCursive(strokes, form) {
-  const j = JOIN[form];
+export function finalizeCursive(strokes, form, ch = 'a') {
+  const j = joinFor(form, ch);
   const lo = j.left ? j.left[0] - 6 : -Infinity;
   const hi = j.right[0] + 6;
   const cut = [];

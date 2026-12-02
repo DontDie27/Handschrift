@@ -7,6 +7,15 @@ import { mulberry32, centered } from './random.js';
 import { drawStroke } from './glyph.js';
 import { measureHandwriting, normalizeGlyph } from './naturalize.js';
 import { isCursiveChar, formFor, key as cursiveKey } from './cursive.js';
+import { prepareVariant, fallbackGlyph, typicalPenWidth } from './glyph-prep.js';
+
+/** Ersatzzeichen aus der Systemschrift (Schlüssel „__fb:<Zeichen>“), vom Layout befüllt. */
+const synthGlyphs = new Map();
+/** Variante eines platzierten Zeichens, fürs Schreiben aufbereitet. */
+export function variantFor(glyphs, it) {
+  if (it.char.startsWith('__fb:')) return synthGlyphs.get(it.char);
+  return prepareVariant(glyphs[it.char]?.[it.variant], it.char);
+}
 
 export const FALLBACK_FONT = '"Segoe Print", "Bradley Hand", "Comic Sans MS", cursive';
 const FALLBACK_SCALE = 0.5; // Schriftgröße der Ersatzschrift relativ zu em
@@ -64,10 +73,21 @@ export function layoutDocument(text, glyphs, s) {
     wavePeriod = 60 + rnd() * 70; // mm
     atLineStart = true;
   }
+  const penW = typicalPenWidth(glyphs);
+  // Organisches Rauschen: sanfte, je Buchstabe andere Verformung (keine exakten Klone)
+  const wobble = () => ({ a: shapeJ * 0.0035 * (0.6 + rnd()), f: 9 + rnd() * 8, p1: rnd() * 6.3, p2: rnd() * 6.3 });
   function pick(ch) {
     const vars = glyphs[ch];
     if (!vars?.length) {
       missing.add(ch);
+      // Ersatz aus einer Schreibschrift-Systemschrift als echte Striche (auch für Samsung/Notability)
+      const fb = fallbackGlyph(ch, penW);
+      if (fb && fb.strokes.length) {
+        const key = `__fb:${ch}`;
+        synthGlyphs.set(key, fb);
+        const xs = 1 + n() * shapeJ * 0.03;
+        return { type: 'glyph', char: key, variant: 0, adv: fb.adv * xs, ns: 1, dy: 0, xs, shear: n() * shapeJ * 0.02, ys: 1 + n() * shapeJ * 0.02, wob: wobble() };
+      }
       return { type: 'fallback', char: ch, adv: fallbackAdvance(ch) };
     }
     let idx = 0;
@@ -76,11 +96,12 @@ export function layoutDocument(text, glyphs, s) {
       if (idx === lastVariant[ch] && rnd() < 0.7) idx = (idx + 1) % vars.length;
     }
     lastVariant[ch] = idx;
-    const v = vars[idx];
+    const v = prepareVariant(vars[idx], ch);
     const { ns, dy } = normalizeGlyph(ch, idx, metrics, strength);
     const xs = 1 + n() * shapeJ * 0.03; // Breite leicht variieren
     const shear = n() * shapeJ * (v.cursive ? 0.015 : 0.035); // Neigung leicht variieren
-    const g = { type: 'glyph', char: ch, variant: idx, adv: v.adv * ns * xs, ns, dy, xs, shear };
+    const ys = 1 + n() * shapeJ * 0.02; // Höhe leicht variieren
+    const g = { type: 'glyph', char: ch, variant: idx, adv: v.adv * ns * xs, ns, dy, xs, shear, ys, wob: wobble() };
     if (v.entry && v.exit) {
       g.cursive = true;
       g.entryX = v.entry.pt[0] * ns * xs;
@@ -107,7 +128,8 @@ export function layoutDocument(text, glyphs, s) {
     items.forEach((g, i) => { g.joinPrev = i > 0 && !!g.cursive && !!items[i - 1].cursive; });
     return items;
   }
-  const joinGap = Math.max(0.15, 0.02 * em + s.letterSpacing * 0.5);
+  // Kompaktes Kerning in Schreibschrift: kleiner Anschlussabstand, leicht variierend
+  const joinGap = Math.max(0.05, 0.008 * em + s.letterSpacing * 0.3);
   let lastExit = 0;
 
   function width(items) {
@@ -123,7 +145,7 @@ export function layoutDocument(text, glyphs, s) {
   function place(g) {
     const scale = 1 + n() * mess * 0.025;
     const join = g.joinPrev && !atLineStart;
-    const gx = join ? lastExit + joinGap - g.entryX * em * scale : x + n() * mess * 0.08;
+    const gx = join ? lastExit + joinGap * (1 + n() * shapeJ * 0.25) - g.entryX * em * scale : x + n() * mess * 0.08;
     page.items.push({
       ...g,
       joinPrev: join,
@@ -160,6 +182,7 @@ export function layoutDocument(text, glyphs, s) {
     }
   });
 
+  for (const pg of pages) pg.flow = s.inkFlow ?? 3;
   return { format, pages, missing: [...missing] };
 }
 
@@ -207,13 +230,17 @@ function paintPaper(ctx, s, format, k) {
 export function itemStrokes(it, variant, k) {
   const em = it.em * k;
   const half = (it.adv * em) / 2;
-  const ns = it.ns ?? 1, dy = it.dy ?? 0, xs = it.xs ?? 1, shear = it.shear ?? 0;
+  const ns = it.ns ?? 1, dy = it.dy ?? 0, xs = it.xs ?? 1, shear = it.shear ?? 0, ys = it.ys ?? 1;
+  const w = it.wob;
   const cos = Math.cos(it.rot), sin = Math.sin(it.rot);
   const ox = it.x * k + half, oy = it.y * k;
   return variant.strokes.map((st) => ({
     width: st.width * em * it.scale * ns,
-    points: st.points.map(([x, y, p]) => {
-      const y1 = y * ns + dy;
+    points: st.points.map(([x0, y0, p]) => {
+      // organische Verformung (stetig, daher bleiben Verbindungen glatt)
+      const x = w ? x0 + w.a * Math.sin(w.f * y0 + w.p1) : x0;
+      const y = w ? y0 + w.a * 0.7 * Math.sin(w.f * x0 + w.p2) : y0;
+      const y1 = y * ns * ys + dy;
       const x1 = x * ns * xs - shear * y1;
       const lx = (x1 * em - half) * it.scale;
       const ly = y1 * em * it.scale;
@@ -258,7 +285,7 @@ export function pageStrokeList(page, glyphs, k) {
   const flush = () => { if (open) out.push(open); open = null; };
   for (const it of page.items) {
     if (it.type !== 'glyph') continue;
-    const variant = glyphs[it.char]?.[it.variant];
+    const variant = variantFor(glyphs, it);
     if (!variant) continue;
     const strokes = itemStrokes(it, variant, k);
     if (!it.cursive || !variant.entry || !variant.exit) {
@@ -281,7 +308,38 @@ export function pageStrokeList(page, glyphs, k) {
     }
   }
   flush();
-  return out;
+  return out.map((st) => shapeStroke(st, page.flow ?? 3));
+}
+
+/**
+ * Glätten (Chaikin, Endpunkte bleiben) und Strichstärke simulieren: Abstriche (nach unten)
+ * kräftiger, Aufstriche feiner – gemischt mit dem aufgezeichneten Stiftdruck.
+ */
+function shapeStroke(st, flow) {
+  let pts = st.points;
+  if (pts.length >= 4) {
+    const sm = [pts[0]];
+    for (let i = 0; i < pts.length - 1; i++) {
+      const a = pts[i], b = pts[i + 1];
+      sm.push([a[0] * 0.75 + b[0] * 0.25, a[1] * 0.75 + b[1] * 0.25, a[2] ?? 0.5], [a[0] * 0.25 + b[0] * 0.75, a[1] * 0.25 + b[1] * 0.75, b[2] ?? 0.5]);
+    }
+    sm.push(pts[pts.length - 1]);
+    pts = sm;
+  }
+  const amt = Math.max(0, Math.min(1, flow / 5));
+  if (amt > 0 && pts.length >= 3) {
+    const raw = pts.map((p, i) => {
+      const a = pts[Math.max(0, i - 2)], b = pts[Math.min(pts.length - 1, i + 2)];
+      const d = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+      return 0.5 + 0.42 * ((b[1] - a[1]) / d); // nach unten (+y) = kräftiger
+    });
+    pts = pts.map((p, i) => {
+      let sum = 0, n = 0;
+      for (let j = Math.max(0, i - 3); j <= Math.min(raw.length - 1, i + 3); j++) { sum += raw[j]; n++; }
+      return [p[0], p[1], (p[2] ?? 0.5) * (1 - amt) + (sum / n) * amt];
+    });
+  }
+  return { ...st, points: pts };
 }
 
 /** Malt eine Seite. k = Pixel pro Millimeter. */

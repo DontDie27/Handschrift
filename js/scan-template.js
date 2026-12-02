@@ -10,7 +10,7 @@
 import { t } from './i18n.js';
 import { ALL_CHARS } from './alphabet.js';
 import { PAD, drawStroke } from './glyph.js';
-import { CURSIVE_CHARS, FORMS, FORM_LABEL, FORM_GUIDE, PAD_W, guideStrokes, JOIN } from './cursive.js';
+import { CURSIVE_CHARS, FORMS, FORM_LABEL, FORM_GUIDE, PAD_W, guideStrokes, joinFor } from './cursive.js';
 
 export const SHEET = {
   w: 210, h: 297,
@@ -152,9 +152,10 @@ export function drawCursiveTemplate(ctx, k, pageNo) {
     ctx.strokeStyle = '#c4c4c4';
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
-    for (const pts of guideStrokes(form)) drawStroke(ctx, { width: 6, points: pts.map(([px, py]) => [px, py, 0.5]) }, 1);
+    for (const pts of guideStrokes(form, ch)) drawStroke(ctx, { width: 6, points: pts.map(([px, py]) => [px, py, 0.5]) }, 1);
     ctx.fillStyle = '#c4c4c4';
-    for (const p of [JOIN[form].left, JOIN[form].right]) {
+    const jj = joinFor(form, ch);
+    for (const p of [jj.left, jj.right]) {
       if (!p) continue;
       ctx.beginPath(); ctx.arc(p[0], p[1], 7, 0, Math.PI * 2); ctx.fill();
     }

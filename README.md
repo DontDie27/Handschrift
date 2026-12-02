@@ -128,6 +128,24 @@ Druckschrift. Pro Form sind mehrere Varianten möglich.
   Vorschau, PDF, Samsung Notes und Notability verwenden dieselbe Strichliste; die
   Punktdichte-Regeln gelten auch für die Bögen.
 
+### Aufbereitung beim Schreiben (`js/glyph-prep.js`)
+
+Wirkt auch auf bereits gezeichnete Buchstaben, ohne die gespeicherten Daten zu ändern:
+
+- **Ein-/Ausgang prüfen:** Der Ausgang muss rechts, der Eingang links liegen; geschlossene
+  Schleifen aus dem Scan werden am äußersten Punkt aufgetrennt (verhindert lange Querstriche).
+- **Kompaktes Kerning:** Anschlussbögen höchstens 0,075 em über den Buchstabenkörper hinaus.
+- **Top-Joins:** Nach o, v, w, b, ö läuft die Verbindung oben auf x-Höhe weiter, ein nach unten
+  fallendes Ende wird entfernt.
+- **i-/Umlautpunkte** werden ergänzt, wenn sie in der Zeichnung fehlen.
+- **Ersatzzeichen:** Nicht gezeichnete Zeichen (z. B. Großbuchstaben) werden aus einer
+  Schreibschrift-Systemschrift als echte Mittellinien-Striche erzeugt, damit sie in Samsung Notes
+  und Notability als radierbare Stiftstriche ankommen.
+
+Im Renderer kommen hinzu: zufällige Variante pro Vorkommen, leichtes organisches Zittern
+(Neigung, Größe, Grundlinie), Glättung (Chaikin) und Drucksimulation – Abstriche dicker,
+Aufstriche dünner (Einstellung „Strichstärke variieren“, `inkFlow`).
+
 ## Dateistruktur
 
 | Datei | Aufgabe |
@@ -142,6 +160,7 @@ Druckschrift. Pro Form sind mehrere Varianten möglich.
 | `js/naturalize.js` | Angleichung von Grundlinie und Größe aus den eigenen Maßen |
 | `js/notability.js` | Notability-Notiz (.note) mit Bézier-Stiftstrichen |
 | `js/cursive.js` | Schreibschrift: Formen, Hilfsbuchstaben, Ausschneiden, Skelett-Weg |
+| `js/glyph-prep.js` | Aufbereitung beim Schreiben: Ein-/Ausgang, Punkte, Top-Joins, Ersatz-Striche |
 | `js/glyph.js` | Geometrie: Hilfslinien, Normalisierung, Strich-Rendering |
 | `js/renderer.js` | Layout (Text → Positionen) und Seitenrendering |
 | `js/export.js` | PDF, PNG, Handschrift als JSON |

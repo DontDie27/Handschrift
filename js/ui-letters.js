@@ -100,7 +100,7 @@ function setMode(m, initial = false) {
   $('#cursive-hint').hidden = m !== 'cursive';
   $('#print-hint').hidden = m === 'cursive';
   if (m === 'cursive') {
-    pad.setMode(CURSIVE_ASPECT, (ctx, colors) => drawCursiveGuides(ctx, currentForm, colors));
+    pad.setMode(CURSIVE_ASPECT, (ctx, colors) => drawCursiveGuides(ctx, currentForm, colors, currentChar));
     if (!CURSIVE_CHARS.includes(currentChar)) currentChar = 'a';
   } else {
     pad.setMode(1, null);
@@ -274,7 +274,7 @@ function updateButtons() {
 
 function save() {
   if (pad.isEmpty) return;
-  const variant = mode === 'cursive' ? finalizeCursive(pad.strokes, currentForm) : normalizeStrokes(pad.strokes);
+  const variant = mode === 'cursive' ? finalizeCursive(pad.strokes, currentForm, currentChar) : normalizeStrokes(pad.strokes);
   if (!variant) { toast(t('Nichts zwischen den Hilfsbuchstaben gezeichnet'), { error: true }); return; }
   if (editingIndex !== null) replaceVariant(slot(), editingIndex, variant);
   else addVariant(slot(), variant);

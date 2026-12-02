@@ -1,6 +1,6 @@
 // Service Worker: hält die App offline verfügbar.
 // Bei jeder Änderung an den Dateien VERSION erhöhen, dann bekommen alle Nutzer das Update.
-const VERSION = 'v11';
+const VERSION = 'v13';
 const CACHE = `handschrift-${VERSION}`;
 const FILES = [
   './',
@@ -9,7 +9,7 @@ const FILES = [
   'css/style.css',
   'js/main.js', 'js/store.js', 'js/settings.js', 'js/ui-settings.js', 'js/alphabet.js',
   'js/ui-letters.js', 'js/ui-toast.js', 'js/drawing.js', 'js/glyph.js', 'js/random.js',
-  'js/renderer.js', 'js/naturalize.js', 'js/export.js', 'js/pdf-writer.js', 'js/sdocx.js', 'js/pwa.js', 'js/notability.js', 'js/notability-template.js', 'js/scan.js', 'js/scan-template.js', 'js/ui-scan.js', 'js/text-scan.js', 'js/vectorize.js', 'js/i18n.js', 'js/nav.js', 'js/ui-app-settings.js', 'js/version.js', 'js/cursive.js',
+  'js/renderer.js', 'js/naturalize.js', 'js/export.js', 'js/pdf-writer.js', 'js/sdocx.js', 'js/pwa.js', 'js/notability.js', 'js/notability-template.js', 'js/scan.js', 'js/scan-template.js', 'js/ui-scan.js', 'js/text-scan.js', 'js/vectorize.js', 'js/i18n.js', 'js/nav.js', 'js/ui-app-settings.js', 'js/version.js', 'js/cursive.js', 'js/glyph-prep.js',
   'vendor/pdfjs/pdf.min.js', 'vendor/pdfjs/pdf.worker.min.js',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/maskable-512.png', 'icons/apple-touch-icon.png', 'icons/favicon-32.png',
 ];
