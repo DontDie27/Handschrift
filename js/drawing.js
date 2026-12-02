@@ -13,6 +13,8 @@ export class DrawingPad {
     this.eraser = false;
     this.guideChar = '';
     this.showGuide = true;
+    this.aspect = 1; // Breite / Höhe (Schreibschrift: breiter Kasten)
+    this.drawGuides = null; // eigene Hilfslinien (Schreibschrift)
 
     canvas.addEventListener('pointerdown', (e) => this.#down(e));
     canvas.addEventListener('pointermove', (e) => this.#move(e));
@@ -24,6 +26,16 @@ export class DrawingPad {
 
   get isEmpty() {
     return this.strokes.length === 0;
+  }
+
+  /** Seitenverhältnis und Hilfslinien umschalten (Druckschrift ↔ Schreibschrift). */
+  setMode(aspect, drawGuides) {
+    this.aspect = aspect;
+    this.drawGuides = drawGuides;
+    this.canvas.style.aspectRatio = String(aspect);
+    this.strokes = [];
+    this.#resize();
+    this.onChange?.();
   }
 
   setStrokes(strokes) {
@@ -47,14 +59,14 @@ export class DrawingPad {
     const w = this.canvas.clientWidth;
     if (!w) return;
     this.canvas.width = Math.round(w * dpr);
-    this.canvas.height = Math.round(w * dpr);
+    this.canvas.height = Math.round((w / this.aspect) * dpr);
     this.render();
   }
 
   #point(e) {
     const r = this.canvas.getBoundingClientRect();
     const p = e.pointerType === 'pen' && e.pressure > 0 ? e.pressure : 0.5;
-    return [((e.clientX - r.left) / r.width) * PAD.size, ((e.clientY - r.top) / r.height) * PAD.size, p];
+    return [((e.clientX - r.left) / r.width) * PAD.size * this.aspect, ((e.clientY - r.top) / r.height) * PAD.size, p];
   }
 
   #down(e) {
@@ -107,7 +119,7 @@ export class DrawingPad {
 
   render() {
     const { ctx, canvas } = this;
-    const k = canvas.width / PAD.size;
+    const k = canvas.width / (PAD.size * this.aspect);
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.clearRect(0, 0, canvas.width, canvas.height);
     ctx.setTransform(k, 0, 0, k, 0, 0);
@@ -115,6 +127,15 @@ export class DrawingPad {
     const css = getComputedStyle(canvas);
     const guide = css.getPropertyValue('--guide').trim() || '#9aa7b8';
     const base = css.getPropertyValue('--baseline').trim() || '#3b82f6';
+
+    if (this.drawGuides) {
+      this.drawGuides(ctx, { guide, base });
+      ctx.strokeStyle = this.getInk();
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      for (const s of this.strokes) drawStroke(ctx, s, 1);
+      return;
+    }
 
     // Hilfslinien
     ctx.lineWidth = 1;

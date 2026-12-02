@@ -6,6 +6,7 @@ import { PAGE_FORMATS } from './settings.js';
 import { mulberry32, centered } from './random.js';
 import { drawStroke } from './glyph.js';
 import { measureHandwriting, normalizeGlyph } from './naturalize.js';
+import { isCursiveChar, formFor, key as cursiveKey } from './cursive.js';
 
 export const FALLBACK_FONT = '"Segoe Print", "Bradley Hand", "Comic Sans MS", cursive';
 const FALLBACK_SCALE = 0.5; // Schriftgröße der Ersatzschrift relativ zu em
@@ -75,26 +76,66 @@ export function layoutDocument(text, glyphs, s) {
       if (idx === lastVariant[ch] && rnd() < 0.7) idx = (idx + 1) % vars.length;
     }
     lastVariant[ch] = idx;
+    const v = vars[idx];
     const { ns, dy } = normalizeGlyph(ch, idx, metrics, strength);
     const xs = 1 + n() * shapeJ * 0.03; // Breite leicht variieren
-    const shear = n() * shapeJ * 0.035; // Neigung leicht variieren
-    return { type: 'glyph', char: ch, variant: idx, adv: vars[idx].adv * ns * xs, ns, dy, xs, shear };
+    const shear = n() * shapeJ * (v.cursive ? 0.015 : 0.035); // Neigung leicht variieren
+    const g = { type: 'glyph', char: ch, variant: idx, adv: v.adv * ns * xs, ns, dy, xs, shear };
+    if (v.entry && v.exit) {
+      g.cursive = true;
+      g.entryX = v.entry.pt[0] * ns * xs;
+      g.exitX = v.exit.pt[0] * ns * xs;
+    }
+    return g;
   }
+
+  // Schreibschrift: Form je nach Vorgänger (Wortanfang / Anschluss oben / normal), sonst Druckschrift
+  const cursiveOn = s.script === 'cursive';
+  function pickInWord(ch, prevCh) {
+    if (cursiveOn && isCursiveChar(ch)) {
+      const form = formFor(ch, prevCh);
+      for (const f of form === 'n' ? ['n'] : [form, 'n']) {
+        const k = cursiveKey(ch, f);
+        if (glyphs[k]?.length) { const g = pick(k); g.shown = ch; return g; }
+      }
+    }
+    return pick(ch);
+  }
+  function wordItems(word) {
+    const chars = Array.from(word);
+    const items = chars.map((ch, i) => pickInWord(ch, chars[i - 1]));
+    items.forEach((g, i) => { g.joinPrev = i > 0 && !!g.cursive && !!items[i - 1].cursive; });
+    return items;
+  }
+  const joinGap = Math.max(0.15, 0.02 * em + s.letterSpacing * 0.5);
+  let lastExit = 0;
+
   function width(items) {
-    return items.reduce((sum, g) => sum + g.adv * em + s.letterSpacing, 0) - s.letterSpacing;
+    let right = 0, cursor = 0, exit = 0;
+    items.forEach((g, i) => {
+      const left = g.joinPrev ? exit + joinGap - g.entryX * em : i ? cursor + s.letterSpacing : 0;
+      if (g.cursive) exit = left + g.exitX * em;
+      cursor = left + g.adv * em;
+      right = Math.max(right, cursor);
+    });
+    return right;
   }
   function place(g) {
     const scale = 1 + n() * mess * 0.025;
+    const join = g.joinPrev && !atLineStart;
+    const gx = join ? lastExit + joinGap - g.entryX * em * scale : x + n() * mess * 0.08;
     page.items.push({
       ...g,
+      joinPrev: join,
       em,
       scale,
-      x: x + n() * mess * 0.08,
+      x: gx,
       y: y + (x - lineStartX) * slope + n() * mess * 0.12
         + Math.sin(((x - lineStartX) / wavePeriod) * Math.PI * 2 + wavePhase) * wave * 0.12,
       rot: n() * mess * 0.02,
     });
-    x += g.adv * em * scale + s.letterSpacing + n() * shapeJ * 0.08;
+    if (g.cursive) lastExit = gx + g.exitX * em * scale;
+    x = gx + g.adv * em * scale + s.letterSpacing + n() * shapeJ * 0.08;
     atLineStart = false;
   }
 
@@ -105,7 +146,7 @@ export function layoutDocument(text, glyphs, s) {
     let pendingSpace = 0;
     for (const word of para.split(' ')) {
       if (!word) { if (!atLineStart) pendingSpace += s.wordSpacing; continue; }
-      const items = Array.from(word).map(pick);
+      const items = wordItems(word);
       const w = width(items);
       const gap = atLineStart ? 0 : pendingSpace + s.wordSpacing;
       if (!atLineStart && x + gap + w > maxX) newLine();
@@ -181,6 +222,68 @@ export function itemStrokes(it, variant, k) {
   }));
 }
 
+/** Orientiert einen Strich so, dass `end` (0 = Anfang, 1 = Ende) am Anfang liegt. */
+const startAt = (st, end) => (end === 0 ? { ...st, points: [...st.points] } : { ...st, points: [...st.points].reverse() });
+
+/** Weicher Verbindungsbogen (kubische Bézierkurve entlang der Schreibrichtung). */
+function bridge(a, b, step) {
+  const p = a.points[a.points.length - 1], q = b.points[0];
+  const back = a.points[Math.max(0, a.points.length - 4)], fwd = b.points[Math.min(b.points.length - 1, 3)];
+  const d = Math.hypot(q[0] - p[0], q[1] - p[1]);
+  const unit = (u, v) => { const l = Math.hypot(v[0] - u[0], v[1] - u[1]) || 1; return [(v[0] - u[0]) / l, (v[1] - u[1]) / l]; };
+  const t1 = unit(back, p), t2 = unit(q, fwd);
+  const c1 = [p[0] + t1[0] * d * 0.4, p[1] + t1[1] * d * 0.4];
+  const c2 = [q[0] - t2[0] * d * 0.4, q[1] - t2[1] * d * 0.4];
+  const n = Math.max(2, Math.ceil(d / step));
+  const out = [];
+  for (let i = 1; i < n; i++) {
+    const t = i / n, u = 1 - t;
+    out.push([
+      u * u * u * p[0] + 3 * u * u * t * c1[0] + 3 * u * t * t * c2[0] + t * t * t * q[0],
+      u * u * u * p[1] + 3 * u * u * t * c1[1] + 3 * u * t * t * c2[1] + t * t * t * q[1],
+      (p[2] ?? 0.5) * u + (q[2] ?? 0.5) * t,
+    ]);
+  }
+  return out;
+}
+
+/**
+ * Alle Striche einer Seite in Pixeln (k = Pixel pro mm), Schreibschrift verbunden:
+ * Ende eines Buchstabens + Bogen + Anfang des nächsten = ein durchgehender Strich.
+ * Genutzt von Vorschau, PDF, Samsung Notes und Notability.
+ */
+export function pageStrokeList(page, glyphs, k) {
+  const out = [];
+  let open = null; // Strich, der am Ende des letzten Schreibschrift-Buchstabens offen ist
+  const flush = () => { if (open) out.push(open); open = null; };
+  for (const it of page.items) {
+    if (it.type !== 'glyph') continue;
+    const variant = glyphs[it.char]?.[it.variant];
+    if (!variant) continue;
+    const strokes = itemStrokes(it, variant, k);
+    if (!it.cursive || !variant.entry || !variant.exit) {
+      flush();
+      out.push(...strokes);
+      continue;
+    }
+    const { entry, exit } = variant;
+    let cur = startAt(strokes[entry.s], entry.end);
+    if (it.joinPrev && open) {
+      cur = { width: (open.width + cur.width) / 2, points: [...open.points, ...bridge(open, cur, Math.max(0.5, 0.12 * k)), ...cur.points] };
+      open = null;
+    } else flush();
+    strokes.forEach((st, i) => { if (i !== entry.s && i !== exit.s) out.push(st); });
+    if (exit.s === entry.s) {
+      open = cur; // gleicher Strich: Ende liegt bereits hinten
+    } else {
+      out.push(cur);
+      open = startAt(strokes[exit.s], exit.end === 1 ? 0 : 1);
+    }
+  }
+  flush();
+  return out;
+}
+
 /** Malt eine Seite. k = Pixel pro Millimeter. */
 export function paintPage(ctx, doc, pageIndex, glyphs, s, k) {
   const { format } = doc;
@@ -193,12 +296,9 @@ export function paintPage(ctx, doc, pageIndex, glyphs, s, k) {
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
   ctx.textBaseline = 'alphabetic';
+  for (const st of pageStrokeList(page, glyphs, k)) drawStroke(ctx, st, 1);
   for (const it of page.items) {
-    if (it.type === 'glyph') {
-      const variant = glyphs[it.char]?.[it.variant];
-      if (variant) for (const st of itemStrokes(it, variant, k)) drawStroke(ctx, st, 1);
-      continue;
-    }
+    if (it.type === 'glyph') continue;
     const emPx = it.em * k;
     const half = (it.adv * emPx) / 2;
     ctx.save();

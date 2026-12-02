@@ -3,7 +3,8 @@
 import { t } from './i18n.js';
 import { scanFile } from './scan.js';
 import { scanText } from './text-scan.js';
-import { exportScanTemplate } from './export.js';
+import { exportScanTemplate, exportCursiveTemplate } from './export.js';
+import { isCursiveKey, parseKey, FORM_LABEL } from './cursive.js';
 import { state, addVariant, replaceAllVariants } from './store.js';
 import { drawThumb } from './glyph.js';
 import { toast } from './ui-toast.js';
@@ -13,6 +14,12 @@ let result = null;
 
 export function initScan() {
 
+  const curBtn = $('#btn-scan-template-cursive');
+  curBtn.addEventListener('click', async () => {
+    curBtn.disabled = true;
+    try { await exportCursiveTemplate(); } catch (err) { toast(err.message, { error: true }); }
+    curBtn.disabled = false;
+  });
   const tplBtn = $('#btn-scan-template');
   tplBtn.addEventListener('click', async () => {
     tplBtn.disabled = true;
@@ -104,7 +111,11 @@ function showResult() {
     cb.dataset.index = i;
     const c = document.createElement('canvas');
     const ch = document.createElement('span');
-    ch.textContent = f.char;
+    if (isCursiveKey(f.char)) {
+      const { ch: c, form } = parseKey(f.char);
+      ch.textContent = `${c} · ${t(FORM_LABEL[form])}`;
+      label.classList.add('wide');
+    } else ch.textContent = f.char;
     label.append(cb, c, ch);
     requestAnimationFrame(() => drawThumb(c, f.variant, state.settings.inkColor));
     return label;

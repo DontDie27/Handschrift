@@ -12,7 +12,7 @@
 // Notability ordnet die Seiten untereinander an: Breite 574 Einheiten, US-Letter-Seiten.
 
 import { SESSION_TEMPLATE, METADATA_TEMPLATE } from './notability-template.js';
-import { itemStrokes, renderPageToCanvas } from './renderer.js';
+import { pageStrokeList, renderPageToCanvas } from './renderer.js';
 import { zipStore } from './sdocx.js';
 
 const DOC_WIDTH = 574;
@@ -183,11 +183,8 @@ function inkHash(doc, glyphs, settings) {
 
   doc.pages.forEach((page, pi) => {
     const oy = pi * PAGE_HEIGHT;
-    for (const it of page.items) {
-      if (it.type !== 'glyph') continue;
-      const variant = glyphs[it.char]?.[it.variant];
-      if (!variant) continue;
-      for (const st of itemStrokes(it, variant, k)) {
+    {
+      for (const st of pageStrokeList(page, glyphs, k)) {
         const pts = simplify(st.points.map(([x, y, p]) => [x + offsetX, y + oy, p ?? 0.5]), 0.6);
         const { coords, anchors } = toBezier(pts);
         points.push(...coords);

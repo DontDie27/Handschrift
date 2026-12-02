@@ -142,6 +142,8 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; }
 .scan-item { position: relative; display: grid; justify-items: center; border: 1px solid var(--line); border-radius: 10px; background: var(--pad-bg); padding: 4px; cursor: pointer; }
 .scan-item canvas { width: 56px; height: 56px; }
 .scan-item span { font: .8rem Georgia, serif; color: var(--muted); }
+.scan-item.wide { grid-column: span 2; }
+.scan-item.wide canvas { width: 124px; }
 .scan-item input { position: absolute; top: 4px; left: 4px; accent-color: var(--accent); }
 .scan-item:has(input:not(:checked)) { opacity: .4; }
 
@@ -155,6 +157,7 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; }
 }
 .tab small { color: var(--muted); }
 .tabs.wrap { flex-wrap: wrap; overflow: visible; margin: .4rem 0; }
+.tabs[hidden] { display: none; }
 .presets-box { margin-bottom: 1rem; }
 .preset-save { display: flex; gap: .5rem; flex-wrap: wrap; margin-top: .4rem; }
 .preset-save input {
@@ -179,6 +182,19 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; }
   position: absolute; top: -6px; right: -6px; min-width: 18px; height: 18px; padding: 0 4px; border-radius: 9px;
   background: var(--accent); color: var(--accent-ink); font: 600 11px/18px system-ui, sans-serif;
 }
+
+/* ---------- Druckschrift / Schreibschrift ---------- */
+.segmented { display: inline-flex; border: 1px solid var(--line); border-radius: 999px; padding: 3px; gap: 3px; margin-bottom: .8rem; background: var(--bg); }
+.segmented button { font: inherit; font-size: .9rem; border: 0; background: transparent; color: var(--muted); padding: .35rem .9rem; border-radius: 999px; cursor: pointer; }
+.segmented button.active { background: var(--accent); color: var(--accent-ink); font-weight: 600; }
+.cursive-mode .pad-wrap { width: min(calc(var(--pad-size, 340px) * 2.2), 100%); }
+.cursive-mode .letter-grid { grid-template-columns: repeat(auto-fill, minmax(48px, 1fr)); }
+.tile.partial { background: color-mix(in srgb, var(--done) 50%, var(--card)); border-color: var(--done-line); }
+.form-dots { position: absolute; left: 0; right: 0; bottom: 3px; display: flex; justify-content: center; gap: 3px; }
+.form-dots i { width: 6px; height: 6px; border-radius: 50%; background: var(--line); }
+.form-dots i.on { background: var(--accent); }
+.cursive-mode .tile { height: 48px; padding-bottom: 8px; }
+.variant.wide .variant-thumb { width: 132px; }
 
 /* ---------- Zeichenfläche ---------- */
 .draw-area { display: flex; flex-wrap: wrap; gap: 20px; margin-top: 18px; align-items: flex-start; justify-content: center; }

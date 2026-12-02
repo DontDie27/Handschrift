@@ -3,7 +3,7 @@ import { t } from './i18n.js';
 import { renderPageToCanvas } from './renderer.js';
 import { buildSdocx, zipStore } from './sdocx.js';
 import { buildCompatiblePdf, canvasesToPdf } from './pdf-writer.js';
-import { SHEET, drawTemplate } from './scan-template.js';
+import { SHEET, drawTemplate, drawCursiveTemplate, CURSIVE_PAGES } from './scan-template.js';
 import { buildNotability } from './notability.js';
 
 function blobToBase64(blob) {
@@ -104,6 +104,21 @@ export async function exportScanTemplate() {
   drawTemplate(c.getContext('2d'), k);
   const bytes = await canvasesToPdf([c], SHEET.w, SHEET.h);
   await saveBlob(new Blob([bytes], { type: 'application/pdf' }), 'Handschrift-Vorlage.pdf');
+}
+
+/** Schreibschrift-Vorlage (2 Seiten) als PDF. */
+export async function exportCursiveTemplate() {
+  const k = 12;
+  const pages = [];
+  for (let p = 1; p <= CURSIVE_PAGES; p++) {
+    const c = document.createElement('canvas');
+    c.width = Math.round(SHEET.w * k);
+    c.height = Math.round(SHEET.h * k);
+    drawCursiveTemplate(c.getContext('2d'), k, p);
+    pages.push(c);
+  }
+  const bytes = await canvasesToPdf(pages, SHEET.w, SHEET.h);
+  await saveBlob(new Blob([bytes], { type: 'application/pdf' }), 'Schreibschrift-Vorlage.pdf');
 }
 
 export function exportHandwriting(glyphs, settings, presets = []) {

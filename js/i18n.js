@@ -239,6 +239,22 @@ const EN = {
   'Updates werden in der Android-App über eine neue APK installiert.': 'Updates for the Android app are installed with a new APK.',
   'Ohne Internetverbindung kann nicht nach Updates gesucht werden.': 'Cannot check for updates without an internet connection.',
 
+  // ---- Schreibschrift
+  'Schriftart': 'Script',
+  'Druckschrift': 'Print',
+  'Schreibschrift': 'Cursive',
+  'Form': 'Form',
+  'Normal': 'Normal',
+  'Anschluss oben': 'Top join',
+  'Wortanfang': 'Word start',
+  '{n} von {total} Schreibschrift-Formen gezeichnet': '{n} of {total} cursive forms drawn',
+  'Nichts zwischen den Hilfsbuchstaben gezeichnet': 'Nothing drawn between the guide letters',
+  'Schreibe den Buchstaben zwischen die blassen Hilfsbuchstaben: Beginne am linken blauen Punkt und ende am rechten, wie in einem echten Wort. Was in die Hilfsbuchstaben hineinragt, schneidet die App ab.': 'Write the letter between the faint guide letters: start at the left blue dot and end at the right one, as in a real word. Anything reaching into the guide letters is cut off.',
+  'Schreibschrift-Vorlage (PDF, 2 Seiten)': 'Cursive template (PDF, 2 pages)',
+  'Schreibschrift-Vorlage': 'Cursive template',
+  'Jeden Buchstaben zwischen die blassen Hilfsbuchstaben schreiben: am linken Punkt beginnen, am rechten enden.': 'Write each letter between the faint guide letters: start at the left dot, end at the right one.',
+  'Die schwarzen Ecken und Quadrate nicht abdecken. Leere Felder werden übersprungen.': 'Do not cover the black corners and squares. Empty boxes are skipped.',
+
   // ---- Installation (PWA)
   'Als App installieren: startet wie eine echte App und funktioniert offline.': 'Install as an app: starts like a real app and works offline.',
   'Als App nutzen: in Safari auf Teilen ⎋ tippen, dann „Zum Home-Bildschirm“.': 'Use as an app: in Safari tap Share ⎋, then “Add to Home Screen”.',

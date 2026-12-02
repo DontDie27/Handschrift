@@ -60,6 +60,7 @@ export function normalizeStrokes(strokes) {
   const r = (v) => Math.round(v * 10000) / 10000;
   return {
     adv: r((maxX - minX) / S),
+    ox: r(minX / S), // ursprüngliche Lage im Kasten (zum Bearbeiten)
     strokes: strokes.map((s) => ({
       width: r(s.width / S),
       points: s.points.map(([x, y, p]) => [r((x - minX) / S), r((y - PAD.baseline * S) / S), r(p ?? 0.5)]),
@@ -68,9 +69,9 @@ export function normalizeStrokes(strokes) {
 }
 
 /** Gespeicherte Variante → Zeichenflächen-Striche (horizontal zentriert). */
-export function denormalizeVariant(variant) {
+export function denormalizeVariant(variant, padWidth = PAD.size) {
   const S = PAD.size;
-  const ox = (S - variant.adv * S) / 2;
+  const ox = variant.cursive && variant.ox != null ? variant.ox * S : (padWidth - variant.adv * S) / 2;
   return variant.strokes.map((s) => ({
     width: s.width * S,
     points: s.points.map(([x, y, p]) => [x * S + ox, y * S + PAD.baseline * S, p]),
@@ -80,19 +81,20 @@ export function denormalizeVariant(variant) {
 /** Kleine Vorschau einer Variante in ein Canvas zeichnen. */
 export function drawThumb(canvas, variant, color) {
   const dpr = window.devicePixelRatio || 1;
-  const size = canvas.clientWidth || 64;
-  canvas.width = size * dpr;
-  canvas.height = size * dpr;
+  const w = canvas.clientWidth || 64;
+  const h = canvas.clientHeight || w;
+  canvas.width = w * dpr;
+  canvas.height = h * dpr;
   const ctx = canvas.getContext('2d');
   ctx.scale(dpr, dpr);
-  const em = size;
-  const by = PAD.baseline * size;
+  const em = Math.min(h, (w * 0.92) / Math.max(variant.adv, 0.01)); // breite Schreibschrift passt hinein
+  const by = PAD.baseline * h;
   ctx.strokeStyle = 'rgba(127,127,127,.35)';
   ctx.lineWidth = 1;
-  ctx.beginPath(); ctx.moveTo(0, by); ctx.lineTo(size, by); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(0, by); ctx.lineTo(w, by); ctx.stroke();
   ctx.strokeStyle = color;
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
-  const ox = (size - variant.adv * em) / 2;
+  const ox = (w - variant.adv * em) / 2;
   for (const s of variant.strokes) drawStroke(ctx, s, em, ox, by);
 }

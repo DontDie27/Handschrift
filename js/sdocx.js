@@ -12,7 +12,7 @@
 //   + nach dem ZIP-Ende eine zweite Kopie von end_tag.bin
 
 import { PAGE_FORMATS } from './settings.js';
-import { itemStrokes } from './renderer.js';
+import { pageStrokeList } from './renderer.js';
 import { densify } from './vectorize.js';
 
 const NOTE_TEMPLATE_B64 =
@@ -101,14 +101,7 @@ function hexToBGRA(hex) {
  * (gleiche Transformation wie die Seitendarstellung, siehe itemStrokes).
  */
 function pageStrokes(page, glyphs, k) {
-  const out = [];
-  for (const it of page.items) {
-    if (it.type !== 'glyph') continue;
-    const variant = glyphs[it.char]?.[it.variant];
-    if (!variant) continue;
-    for (const st of itemStrokes(it, variant, k)) if (st.points.length) out.push(st);
-  }
-  return out;
+  return pageStrokeList(page, glyphs, k).filter((st) => st.points.length);
 }
 
 // ---------------------------------------------------------------- Strich-Objekt

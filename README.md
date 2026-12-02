@@ -105,6 +105,29 @@ Pro Zeichen werden bis zu 5 Varianten gespeichert. Funktioniert mit Druckschrift
 mit verbundener Schreibschrift. Die Strich-Umwandlung teilen sich beide Scan-Arten
 (`js/vectorize.js`).
 
+## Schreibschrift (`js/cursive.js`)
+
+Für die 30 Kleinbuchstaben gibt es je drei Formen, gespeichert unter `cur:<Zeichen>:<Form>`:
+**Normal** (Anschluss unten, geschrieben zwischen „u_u“), **Anschluss oben** (nach o, v, w, b, ö,
+zwischen „o_o“) und **Wortanfang** (vor „_u“). Großbuchstaben, Ziffern und Satzzeichen bleiben
+Druckschrift. Pro Form sind mehrere Varianten möglich.
+
+- **Zeichnen** („Meine Schrift“ → Schreibschrift): breiter Kasten (2,2 : 1) mit blassen
+  Hilfsbuchstaben und zwei Anschlusspunkten. Beim Speichern schneidet `finalizeCursive` alles ab,
+  was in die Hilfsbuchstaben ragt, kürzt zu lange Anschlussbögen auf eine natürliche Länge
+  (Bereich mit viel senkrechter Bewegung = Buchstabe) und speichert Anfangs- und Endpunkt
+  (`entry`, `exit`).
+- **Vorlage** (`drawCursiveTemplate`, 2 Seiten, 90 Felder): Seitenkennung über kleine Quadrate
+  unten in der Mitte. Beim Scan läuft `walkSkeleton` durch das Skelett (Lücken an Kreuzungen
+  werden geschlossen, Sackgassen auf derselben Linie zurückgegangen), damit jeder Buchstabe
+  ein einziger Zug vom Anfangs- zum Endpunkt wird.
+- **Schreiben** (Einstellung „Schriftart“): `renderer.js` wählt pro Buchstabe die Form (Wortanfang,
+  Anschluss oben, normal; fehlende Form → normal → Druckschrift), setzt den nächsten Buchstaben an
+  das Ende des vorigen und verbindet beide mit einem weichen Bézier-Bogen entlang der
+  Schreibrichtung (`pageStrokeList`). So wird jedes Wort möglichst ein einziger Strich.
+  Vorschau, PDF, Samsung Notes und Notability verwenden dieselbe Strichliste; die
+  Punktdichte-Regeln gelten auch für die Bögen.
+
 ## Dateistruktur
 
 | Datei | Aufgabe |
@@ -118,6 +141,7 @@ mit verbundener Schreibschrift. Die Strich-Umwandlung teilen sich beide Scan-Art
 | `js/drawing.js` | Zeichenfläche (Pointer Events, Stiftdruck, Radierer) |
 | `js/naturalize.js` | Angleichung von Grundlinie und Größe aus den eigenen Maßen |
 | `js/notability.js` | Notability-Notiz (.note) mit Bézier-Stiftstrichen |
+| `js/cursive.js` | Schreibschrift: Formen, Hilfsbuchstaben, Ausschneiden, Skelett-Weg |
 | `js/glyph.js` | Geometrie: Hilfslinien, Normalisierung, Strich-Rendering |
 | `js/renderer.js` | Layout (Text → Positionen) und Seitenrendering |
 | `js/export.js` | PDF, PNG, Handschrift als JSON |

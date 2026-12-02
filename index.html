@@ -113,10 +113,16 @@
           <a href="#scan" class="btn small" id="link-to-scan">📷 Scannen</a>
         </header>
 
+        <div id="font-mode" class="segmented" role="group" aria-label="Schriftart">
+          <button type="button" data-mode="print">Druckschrift</button>
+          <button type="button" data-mode="cursive">Schreibschrift</button>
+        </div>
+
         <div class="progress" aria-hidden="true"><div id="progress-bar"></div></div>
         <p id="progress-text" class="muted small"></p>
 
         <div id="group-tabs" class="tabs" role="tablist"></div>
+        <div id="form-tabs" class="tabs wrap" role="group" aria-label="Form" hidden></div>
         <div id="letter-grid" class="letter-grid"></div>
 
         <div class="draw-area">
@@ -131,7 +137,8 @@
           </div>
 
           <div class="pad-side">
-            <p class="muted">Der Fuß des Zeichens sitzt auf der durchgezogenen blauen Grundlinie. Kleinbuchstaben reichen bis zur mittleren gestrichelten Linie.</p>
+            <p class="muted" id="print-hint">Der Fuß des Zeichens sitzt auf der durchgezogenen blauen Grundlinie. Kleinbuchstaben reichen bis zur mittleren gestrichelten Linie.</p>
+            <p class="muted" id="cursive-hint" hidden>Schreibe den Buchstaben zwischen die blassen Hilfsbuchstaben: Beginne am linken blauen Punkt und ende am rechten, wie in einem echten Wort. Was in die Hilfsbuchstaben hineinragt, schneidet die App ab.</p>
             <div class="btn-row">
               <button type="button" id="btn-undo" class="btn" title="Rückgängig (Strg+Z)">↶ Zurück</button>
               <button type="button" id="btn-eraser" class="btn" aria-pressed="false" title="Radierer: wischt einzelne Striche weg">Radierer</button>
@@ -183,7 +190,8 @@
             <h3 class="small-title">Mit Vorlage</h3>
             <p class="small muted">Ein Blatt mit einem Kästchen pro Zeichen. Damit bekommst du garantiert alle Zeichen.</p>
             <ol class="small scan-steps">
-              <li><button type="button" id="btn-scan-template" class="btn small">Vorlage herunterladen (PDF)</button></li>
+              <li><button type="button" id="btn-scan-template" class="btn small">Vorlage herunterladen (PDF)</button>
+                <button type="button" id="btn-scan-template-cursive" class="btn small">Schreibschrift-Vorlage (PDF, 2 Seiten)</button></li>
               <li>Ausfüllen: ausdrucken und mit dunklem Stift schreiben, oder die PDF in Samsung Notes, Notability oder GoodNotes öffnen und darauf schreiben.</li>
               <li><button type="button" id="btn-scan-upload" class="btn small primary">Ausgefüllte Vorlage hochladen</button> <span class="muted">Foto, Bild oder PDF</span></li>
             </ol>

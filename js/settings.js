@@ -36,6 +36,7 @@ export const INK_SWATCHES = [
  * Für range: min, max, step, unit, format(v) für die Anzeige.
  */
 export const SETTINGS_SCHEMA = [
+  { group: 'Schrift', key: 'script', label: 'Schriftart', type: 'select', options: { print: 'Druckschrift', cursive: 'Schreibschrift' } },
   { group: 'Schrift', key: 'inkColor', label: 'Schriftfarbe', type: 'color', swatches: INK_SWATCHES },
   { group: 'Schrift', key: 'letterSize', label: 'Schriftgröße', type: 'range', min: 6, max: 24, step: 0.5, unit: 'mm' },
   { group: 'Schrift', key: 'letterSpacing', label: 'Buchstabenabstand', type: 'range', min: -2, max: 3, step: 0.1, unit: 'mm' },
@@ -111,6 +112,7 @@ export function matchingPreset(settings) {
 }
 
 export const DEFAULT_SETTINGS = {
+  script: 'print',
   inkColor: '#1b2f8a',
   ...PRESETS[0].values,
   marginLeft: 20,

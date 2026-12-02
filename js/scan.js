@@ -7,7 +7,9 @@
 //  4. Tinte auf 1 Pixel ausdünnen (Zhang-Suen), Skelett in Linienzüge verfolgen,
 //     Strichbreite per Distanztransformation messen → echte Stiftstriche (radierbar)
 import { t } from './i18n.js';
-import { SHEET, SHEET_CHARS, boxOrigin } from './scan-template.js';
+import { SHEET, SHEET_CHARS, boxOrigin, CURSIVE_SHEET, cursiveCells } from './scan-template.js';
+import { PAD_W, JOIN, finalizeCursive, walkSkeleton, key as cursiveKey } from './cursive.js';
+import { densify } from './vectorize.js';
 import { PAD, normalizeStrokes } from './glyph.js';
 import { maskToPaths } from './vectorize.js';
 
@@ -185,40 +187,39 @@ function homography(src, dst) {
 
 // ------------------------------------------------------------ Schreibfeld → Striche
 
-function sampleBox(img, H, x0, y0) {
-  const out = new Float32Array(S * S);
-  const inset = 0.6; // mm, Rahmenlinie auslassen
-  const size = SHEET.box - 2 * inset;
-  for (let j = 0; j < S; j++) {
-    for (let i = 0; i < S; i++) {
-      const [u, v] = H(x0 + inset + ((i + 0.5) / S) * size, y0 + inset + ((j + 0.5) / S) * size);
+/** Feld (mm) aus dem Foto abtasten: SW × SH Pixel Graustufen. */
+function sampleBox(img, H, x0, y0, wMm = SHEET.box, hMm = SHEET.box, SW = S, SH = S, inset = 0.6) {
+  const out = new Float32Array(SW * SH);
+  const w = wMm - 2 * inset, h = hMm - 2 * inset;
+  for (let j = 0; j < SH; j++) {
+    for (let i = 0; i < SW; i++) {
+      const [u, v] = H(x0 + inset + ((i + 0.5) / SW) * w, y0 + inset + ((j + 0.5) / SH) * h);
       const xi = Math.min(img.w - 2, Math.max(0, Math.floor(u))), yi = Math.min(img.h - 2, Math.max(0, Math.floor(v)));
-      const fx = u - xi, fy = v - yi, g = img.g, w = img.w;
-      const a = g[yi * w + xi], b2 = g[yi * w + xi + 1], c = g[(yi + 1) * w + xi], d = g[(yi + 1) * w + xi + 1];
-      out[j * S + i] = (a * (1 - fx) + b2 * fx) * (1 - fy) + (c * (1 - fx) + d * fx) * fy;
+      const fx = u - xi, fy = v - yi, g = img.g, iw = img.w;
+      const a = g[yi * iw + xi], b2 = g[yi * iw + xi + 1], c = g[(yi + 1) * iw + xi], d = g[(yi + 1) * iw + xi + 1];
+      out[j * SW + i] = (a * (1 - fx) + b2 * fx) * (1 - fy) + (c * (1 - fx) + d * fx) * fy;
     }
   }
   return out;
 }
 
-function inkMask(px) {
+/** Tinte vom hellgrauen Vordruck trennen, winzige Flecken entfernen. */
+function inkMask(px, W = S, Hh = S) {
   const sorted = Float32Array.from(px).sort();
   const paper = sorted[Math.floor(sorted.length * 0.9)];
   const thr = Math.min(paper * 0.55, paper - 60);
-  const m = new Uint8Array(S * S);
+  const m = new Uint8Array(W * Hh);
   let count = 0;
   for (let i = 0; i < m.length; i++) if (px[i] < thr) { m[i] = 1; count++; }
-  // Winzige Flecken entfernen
-  const seen = new Uint8Array(S * S);
+  const seen = new Uint8Array(W * Hh);
   for (let i = 0; i < m.length; i++) {
     if (!m[i] || seen[i]) continue;
     const comp = [i]; seen[i] = 1;
     for (let k = 0; k < comp.length; k++) {
-      const p = comp[k], x = p % S;
-      for (const q of [p - 1, p + 1, p - S, p + S, p - S - 1, p - S + 1, p + S - 1, p + S + 1]) {
+      const p = comp[k], x = p % W;
+      for (const q of [p - 1, p + 1, p - W, p + W, p - W - 1, p - W + 1, p + W - 1, p + W + 1]) {
         if (q < 0 || q >= m.length || seen[q] || !m[q]) continue;
-        const qx = q % S;
-        if (Math.abs(qx - x) > 1) continue;
+        if (Math.abs((q % W) - x) > 1) continue;
         seen[q] = 1; comp.push(q);
       }
     }
@@ -240,6 +241,36 @@ function vectorize(px) {
   })));
 }
 
+/** Schreibschrift-Feld → Variante: Tinte zwischen den Hilfsbuchstaben, ausgeschnitten wie beim Zeichnen. */
+const CW = 330, CH = 150; // Abtastung (entspricht Kasten 660 × 300)
+function vectorizeCursive(px, form) {
+  const { m, count } = inkMask(px, CW, CH);
+  if (count < 12) return null;
+  const r = maskToPaths(m, CW, CH);
+  if (!r) return null;
+  const kx = PAD_W / CW, ky = PAD.size / CH;
+  const paths = r.paths.map((p) => p.map(([x, y]) => [(x + 0.5) * kx, (y + 0.5) * ky, 0.5]));
+  const j = JOIN[form];
+  const walked = walkSkeleton(paths, j.left ?? [0, PAD.size * 0.56], j.right, Math.max(20, r.width * ky * 2.5));
+  return finalizeCursive(walked.map((points) => ({ width: r.width * ky, points: densify(points, 1.5) })), form);
+}
+
+/** Seitenkennung der Schreibschrift-Vorlage (0 = Druckschrift-Vorlage). */
+function pageCode(img, H) {
+  const lum = ([x, y]) => {
+    let sum = 0, n = 0;
+    for (let dx = -1; dx <= 1; dx += 0.5) for (let dy = -1; dy <= 1; dy += 0.5) {
+      const [u, v] = H(x + dx, y + dy);
+      const xi = Math.round(u), yi = Math.round(v);
+      if (xi < 0 || yi < 0 || xi >= img.w || yi >= img.h) continue;
+      sum += img.g[yi * img.w + xi]; n++;
+    }
+    return n ? sum / n : 255;
+  };
+  const paper = lum(CURSIVE_SHEET.codePaper);
+  return CURSIVE_SHEET.codeSquares.filter((c) => lum(c) < paper * 0.5).length;
+}
+
 // ------------------------------------------------------------ Öffentliche API
 
 /**
@@ -258,6 +289,21 @@ export async function scanFile(file, onProgress) {
       continue;
     }
     const H = homography(SHEET.marker.centers, markers);
+    const code = pageCode(img, H);
+    if (code > 0) {
+      // Schreibschrift-Vorlage, Seite „code“
+      const cells = cursiveCells(code);
+      for (let i = 0; i < cells.length; i++) {
+        const { ch, form, x, y } = cells[i];
+        const variant = vectorizeCursive(sampleBox(img, H, x, y, CURSIVE_SHEET.boxW, CURSIVE_SHEET.boxH, CW, CH, 0.4), form);
+        if (variant) found.push({ char: cursiveKey(ch, form), variant });
+        if (i % 6 === 5) {
+          onProgress?.((pi + (i + 1) / cells.length) / pages.length);
+          await new Promise((r) => setTimeout(r));
+        }
+      }
+      continue;
+    }
     for (let i = 0; i < SHEET_CHARS.length; i++) {
       const [x0, y0] = boxOrigin(i);
       const variant = vectorize(sampleBox(img, H, x0, y0));
