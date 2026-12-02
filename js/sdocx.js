@@ -285,25 +285,40 @@ export function zipStore(entries, date = new Date()) {
  * Baut eine .sdocx-Datei aus dem Layout.
  * @returns {Promise<{ bytes: Uint8Array, strokeCount: number, skipped: string[] }>}
  */
-export async function buildSdocx(doc, glyphs, settings) {
+export async function buildSdocx(doc, glyphs, settings, { tall = true } = {}) {
   const format = doc.format ?? PAGE_FORMATS.a4;
   const pageW = NOTE_WIDTH;
   const k = pageW / format.w; // Einheiten pro mm
-  const pageH = Math.round(format.h * k);
+  // Samsung Notes zeigt eine Notiz als EINE lange Seite (echte Notizen: 1440 × 4072 = 2 × A4).
+  // Mehrere Seiten werden darum untereinander auf eine hohe Seite gesetzt. Bei Samsung-Linien
+  // ist der Versatz ein Vielfaches des Linienabstands, damit auch Seite 2+ auf den Linien steht.
+  const lined = settings.paper === 'samsung-lined';
+  const ls = 9.45 * (format.w / 210);
+  const pageStep = lined ? Math.round(format.h / ls) * ls : format.h; // mm
+  const pageH = Math.round(((tall ? doc.pages.length - 1 : 0) * pageStep + format.h) * k);
   const time = Date.now() * 1000; // Mikrosekunden wie Samsung Notes
   const colorBGRA = hexToBGRA(settings.inkColor);
 
   // Stiftbreite: Mittelwert der Strichbreiten in Seiteneinheiten
   const templateType = settings.paper === 'samsung-lined' ? 1 : 0;
   const opts = { colorBGRA, time, pageW, pageH, penSize: 3, templateType };
+  // tall: alle Seiten untereinander auf einer hohen Seite (Samsung-Notes-Datei);
+  // sonst eine Samsung-Seite je PDF-Seite (in der kompatiblen PDF eingebettet, wie bisher)
+  const groups = tall ? [doc.pages] : doc.pages.map((pg) => [pg]);
   const pages = [];
   let strokeCount = 0;
-  for (const page of doc.pages) {
-    const strokes = pageStrokes(page, glyphs, k);
-    strokeCount += strokes.length;
-    const avgWidth = strokes.length ? strokes.reduce((a, s) => a + s.width, 0) / strokes.length : 3;
+  for (const group of groups) {
+    const all = [];
+    group.forEach((page, i) => {
+      const oy = i * pageStep * k;
+      for (const st of pageStrokes(page, glyphs, k)) {
+        all.push(oy ? { ...st, points: st.points.map(([x, y, pr]) => [x, y + oy, pr]) } : st);
+      }
+    });
+    strokeCount += all.length;
+    const avgWidth = all.length ? all.reduce((a, s) => a + s.width, 0) / all.length : 3;
     opts.penSize = Math.max(1, Math.round(avgWidth * 1.15 * 10) / 10);
-    pages.push(await buildPage(strokes, opts));
+    pages.push(await buildPage(all, opts));
   }
 
   // note.note: Seitenhöhe + Zeitstempel setzen, Prüfsumme neu berechnen

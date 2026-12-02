@@ -106,7 +106,7 @@ export async function buildCompatiblePdf(doc, glyphs, settings, onProgress) {
   const info = pdf.reserve();
 
   // Samsung-Notes-Notiz einbetten (falls gezeichnete Striche vorhanden)
-  const sd = await buildSdocx(doc, glyphs, settings);
+  const sd = await buildSdocx(doc, glyphs, settings, { tall: false });
   let pieceInfo = '';
   if (sd.strokeCount > 0) {
     const packed = await deflate(sd.bytes);

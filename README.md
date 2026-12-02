@@ -206,6 +206,10 @@ unteren Linie (nur dort; andere Papiere unverändert).
 ## Samsung Notes: radierbare Handschrift (`js/sdocx.js`)
 
 „Für Samsung Notes (radierbar)“ erzeugt eine echte Samsung-Notes-Datei (`.sdocx`).
+Mehrseitige Texte kommen untereinander auf **eine** hohe Seite (so speichert Samsung Notes selbst:
+echte Notizen haben z. B. 1440 × 4072 = 2 × A4); sonst zeigt Samsung Notes nur die erste Seite.
+Bei Samsung-Linien ist der Seitenversatz ein Vielfaches des Linienabstands. In der kompatiblen
+PDF bleibt es bei einer Samsung-Seite je PDF-Seite.
 Jeder Strich eines Buchstabens wird als eigener Stiftstrich (Füller) gespeichert. In
 Samsung Notes lässt er sich also mit dem Radierer einzeln entfernen, verschieben
 oder umfärben, als hättest du selbst geschrieben. Die Schriftfarbe kommt aus den
