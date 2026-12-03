@@ -4,7 +4,7 @@ import { state, on, setText, setSetting, clearGlyphs, importGlyphs } from './sto
 import { initLetters, selectChar } from './ui-letters.js';
 import { initSettings } from './ui-settings.js';
 import { layoutDocument, renderPageToCanvas } from './renderer.js';
-import { exportPdf, exportPng, exportHandwriting, exportSamsungNotes, exportSamsungInsert, exportNotability } from './export.js';
+import { exportPdf, exportPng, exportHandwriting, exportSamsungNotes, exportSamsungInsert, exportNotability, copyForSamsung } from './export.js';
 import { INK_SWATCHES } from './settings.js';
 import { toast } from './ui-toast.js';
 import { initPwa } from './pwa.js';
@@ -125,6 +125,26 @@ function initPreview() {
       btn.disabled = false;
     }
   });
+  // Android-App: Striche direkt in die Zwischenablage (Samsung Notes → Einfügen, radierbar)
+  if (typeof window.AndroidBridge?.copyStrokes === 'function') {
+    const copyBtn = $('#btn-clipcopy');
+    copyBtn.hidden = false;
+    copyBtn.addEventListener('click', async () => {
+      render();
+      if (doc.missing.length) {
+        const ok = confirm(t('Diese Zeichen sind noch nicht gezeichnet: {chars}\n\nSie erscheinen in einer Ersatz-Handschrift. Trotzdem exportieren?', { chars: doc.missing.join(' ') }));
+        if (!ok) return;
+      }
+      copyBtn.disabled = true;
+      try {
+        await copyForSamsung(doc, state.glyphs, state.settings);
+      } catch (err) {
+        toast(err.message, { error: true });
+      } finally {
+        copyBtn.disabled = false;
+      }
+    });
+  }
   $('#btn-sdocx-insert').addEventListener('click', async (e) => {
     const btn = e.currentTarget;
     render();

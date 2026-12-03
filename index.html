@@ -96,6 +96,7 @@
               <button type="button" id="btn-png" class="btn small">Als Bilder (PNG)</button>
               <button type="button" id="btn-sdocx" class="btn small">Nur Samsung-Notes-Datei</button>
             </div>
+            <button type="button" id="btn-clipcopy" class="btn" hidden>Für Samsung Notes kopieren (einfügen in eigene Notiz)</button>
             <button type="button" id="btn-sdocx-insert" class="btn small">Samsung Notes: zum Einfügen in eigene Notiz</button>
             <p class="muted small" id="insert-hint">In Samsung Notes öffnen, mit dem Lasso alles markieren, „Kopieren“ und in deiner Notiz „Einfügen“. Die Striche bleiben radierbar.</p>
             <button type="button" id="btn-notability" class="btn">Für Notability (radierbar, .note)</button>
@@ -246,17 +247,6 @@
           <button type="button" id="btn-wipe" class="btn small danger">Alle Buchstaben löschen</button>
         </div>
         <input type="file" id="import-file" accept="application/json,.json" hidden>
-      </section>
-
-      <section class="card" aria-labelledby="h-cliptest" id="cliptest">
-        <h2 id="h-cliptest" class="small-title">Test: Zwischenablage</h2>
-        <p class="muted small">In Samsung Notes ein paar Striche mit dem Lasso markieren und „Kopieren“ tippen. Dann hierher wechseln und den Knopf drücken. Die App speichert, was in der Zwischenablage liegt, als Datei (Download/Handschrift/zwischenablage-test.zip).</p>
-        <button type="button" id="btn-cliptest" class="btn small">Zwischenablage untersuchen</button>
-        <p class="muted small">Test 2: Den Text von „Schreiben“ als Striche in die Zwischenablage legen. Danach in Samsung Notes „Einfügen“ wählen und mir sagen, was ankommt. Bitte beide Varianten probieren.</p>
-        <div class="btn-row stretch">
-          <button type="button" id="btn-clipcopy-a" class="btn small">Test A: Striche kopieren</button>
-          <button type="button" id="btn-clipcopy-b" class="btn small">Test B: Striche kopieren</button>
-        </div>
       </section>
 
       <section class="card" aria-labelledby="h-about">

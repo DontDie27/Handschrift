@@ -93,6 +93,20 @@ export async function exportSamsungInsert(doc, glyphs, settings) {
   return result;
 }
 
+/**
+ * Android-App: Handschrift als radierbare Striche in die Zwischenablage legen
+ * (gleiches Verfahren wie Samsung Notes beim Kopieren: Vorschaubild + .sdocx-Pfad).
+ */
+export async function copyForSamsung(doc, glyphs, settings) {
+  const sd = await buildSdocx(doc, glyphs, settings, { insert: true });
+  if (!sd.strokeCount) throw new Error(t('Keine gezeichneten Buchstaben im Text'));
+  const canvas = renderPageToCanvas(doc, 0, glyphs, settings, 3);
+  const jpg = await new Promise((r) => canvas.toBlob(r, 'image/jpeg', 0.85));
+  const [sdB64, jpgB64] = await Promise.all([blobToBase64(new Blob([sd.bytes])), blobToBase64(jpg)]);
+  window.AndroidBridge.copyStrokes(sdB64, jpgB64);
+  return sd;
+}
+
 /** Notability (iPad): echte Stiftstriche, in Notability einzeln radierbar. */
 export async function exportNotability(doc, glyphs, settings) {
   const d = new Date();

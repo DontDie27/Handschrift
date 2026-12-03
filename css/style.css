@@ -284,3 +284,4 @@ textarea {
   * { transition: none !important; scroll-behavior: auto !important; }
 }
 .card[hidden] { display: none; }
+.btn[hidden] { display: none; }

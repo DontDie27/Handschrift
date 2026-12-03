@@ -216,6 +216,14 @@ Samsung Notes macht eine eingefügte PDF nur zum festen Hintergrund (auch PDF-St
 werden nicht übernommen, getestet). Darum gibt es eine `.sdocx` ohne eigene Linien, mit der
 Schrift am Seitenanfang: in Samsung Notes öffnen, mit dem Lasso alles markieren, kopieren und in
 der eigenen Notiz einfügen – die Striche bleiben einzeln radierbar.
+
+**Direkt kopieren (nur Android-App)** – „Für Samsung Notes kopieren“: Samsung Notes legt beim
+Kopieren HTML in die Zwischenablage, `<img src="content://…/0.jpg"><!--/pfad/zur/clip.sdocx-->`,
+und liest beim Einfügen die `.sdocx` aus dem Kommentar. Die App macht es genauso: Sie speichert
+die `.sdocx` unter `Download/Handschrift/Zwischenablage/` (frühere Dateien werden gelöscht) und
+legt Vorschaubild + Pfad in die Zwischenablage. In Samsung Notes dann einfach „Einfügen“ – echte,
+radierbare Striche in der eigenen Notiz. Ein Pfad im privaten App-Speicher oder eine Content-URI
+funktioniert nicht; nötig ist ein öffentlicher Pfad (auf einem Galaxy mit Android 17 getestet).
 Jeder Strich eines Buchstabens wird als eigener Stiftstrich (Füller) gespeichert. In
 Samsung Notes lässt er sich also mit dem Radierer einzeln entfernen, verschieben
 oder umfärben, als hättest du selbst geschrieben. Die Schriftfarbe kommt aus den
