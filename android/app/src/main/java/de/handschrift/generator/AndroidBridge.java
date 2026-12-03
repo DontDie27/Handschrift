@@ -5,6 +5,7 @@ import android.content.ClipData;
 import android.content.ClipDescription;
 import android.content.ClipboardManager;
 import android.content.Context;
+import android.database.Cursor;
 import android.content.ContentResolver;
 import android.content.ContentValues;
 import android.content.Intent;
@@ -22,6 +23,10 @@ import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
 import java.io.FileOutputStream;
@@ -146,6 +151,7 @@ public class AndroidBridge {
                     if (html != null) {
                         r.append("HTML (").append(html.length()).append(" Zeichen)\n");
                         put(zip, "eintrag" + (i + 1) + ".html", html.getBytes(StandardCharsets.UTF_8));
+                        probeHtml(html, zip, r, i + 1);
                     }
                     Intent in = it.getIntent();
                     if (in != null) r.append("Intent: ").append(in.toUri(0)).append('\n');
@@ -180,6 +186,98 @@ public class AndroidBridge {
         } catch (Exception e) {
             activity.runOnUiThread(() -> showClipReport(report + "\nSpeichern fehlgeschlagen: " + e.getMessage(), null));
         }
+    }
+
+    /**
+     * Samsung Notes legt beim Kopieren HTML ab: <img src="content://…/0.jpg"><!--/data/…/clip.sdocx-->.
+     * Versuchen, Bild und Strichdatei über Samsungs Content-Provider zu lesen.
+     */
+    private void probeHtml(String html, ZipOutputStream zip, StringBuilder r, int n) {
+        ContentResolver cr = activity.getContentResolver();
+        List<String> tries = new ArrayList<>();
+        Matcher m = Pattern.compile("src=\"(content://[^\"]+)\"").matcher(html);
+        String img = m.find() ? m.group(1) : null;
+        Matcher c = Pattern.compile("<!--(.*?)-->").matcher(html);
+        String comment = c.find() ? c.group(1).trim() : null;
+        if (img != null) {
+            tries.add(img);
+            String dir = img.substring(0, img.lastIndexOf('/'));
+            tries.add(dir + "/0.sdocx");
+            tries.add(dir + ".sdocx");
+            if (comment != null) {
+                String file = comment.substring(comment.lastIndexOf('/') + 1);
+                tries.add(dir + "/" + file);
+                tries.add(dir.substring(0, dir.lastIndexOf('/')) + "/" + file);
+            }
+        }
+        if (comment != null) tries.add("file://" + comment);
+        r.append("Kommentar-Pfad: ").append(comment).append('\n');
+        int k = 0;
+        for (String u : tries) {
+            k++;
+            try (InputStream is = cr.openInputStream(Uri.parse(u))) {
+                byte[] data = readAll(is, 50 * 1024 * 1024);
+                r.append("Lesbar: ").append(u).append(" (").append(data.length).append(" Bytes, ").append(hex(data, 8)).append(")\n");
+                String ext = u.endsWith(".jpg") ? ".jpg" : u.endsWith(".sdocx") ? ".sdocx" : ".bin";
+                put(zip, "eintrag" + n + "-versuch" + k + ext, data);
+            } catch (Throwable e) {
+                r.append("Nicht lesbar: ").append(u).append(" → ").append(e.getClass().getSimpleName()).append('\n');
+            }
+        }
+    }
+
+    // ------------------------------------------------------------ Test: eigene Striche in die Zwischenablage
+
+    /**
+     * Legt eine eigene .sdocx so in die Zwischenablage, wie Samsung Notes es selbst tut
+     * (HTML mit Vorschaubild und Dateipfad im Kommentar). variant 1: öffentlicher Pfad
+     * (Download/Handschrift), variant 2: Content-URI dieser App.
+     */
+    @JavascriptInterface
+    public void copyStrokesTest(String sdocxB64, String jpgB64, int variant) {
+        new Thread(() -> {
+            try {
+                long now = System.currentTimeMillis();
+                String sdName = "clip-" + now + ".sdocx";
+                byte[] sd = Base64.decode(sdocxB64, Base64.DEFAULT);
+                byte[] jpg = Base64.decode(jpgB64, Base64.DEFAULT);
+                Saved sdSaved = saveBytes(sd, sdName, "application/octet-stream");
+                Saved jpgSaved = saveBytes(jpg, "clip-" + now + ".jpg", "image/jpeg");
+                String path = publicPath(sdName);
+                String target = variant == 1 ? path : sdSaved.shareUri.toString();
+                String html = "<img src=\"" + jpgSaved.shareUri + "\"><!--" + target + "-->";
+                for (Uri u : new Uri[]{sdSaved.shareUri, jpgSaved.shareUri}) {
+                    try { activity.grantUriPermission(SAMSUNG_NOTES, u, Intent.FLAG_GRANT_READ_URI_PERMISSION); } catch (Exception ignored) { }
+                }
+                activity.runOnUiThread(() -> {
+                    ClipboardManager cm = (ClipboardManager) activity.getSystemService(Context.CLIPBOARD_SERVICE);
+                    cm.setPrimaryClip(ClipData.newHtmlText("", "", html));
+                    new AlertDialog.Builder(activity)
+                            .setTitle("Test " + (variant == 1 ? "A" : "B") + " in der Zwischenablage")
+                            .setMessage("Jetzt in Samsung Notes eine Notiz öffnen, lange auf eine freie Stelle tippen und „Einfügen“ wählen.\n\nKommt die Schrift als radierbare Striche, als Bild oder gar nicht an?\n\nPfad: " + target)
+                            .setPositiveButton("Samsung Notes öffnen", (d, w) -> {
+                                Intent i = activity.getPackageManager().getLaunchIntentForPackage(SAMSUNG_NOTES);
+                                if (i != null) activity.startActivity(i);
+                            })
+                            .setNegativeButton("OK", null)
+                            .show();
+                });
+            } catch (Exception e) {
+                activity.runOnUiThread(() -> Toast.makeText(activity, "Test fehlgeschlagen: " + e.getMessage(), Toast.LENGTH_LONG).show());
+            }
+        }).start();
+    }
+
+    /** Absoluter Pfad einer gerade unter Download/Handschrift gespeicherten Datei. */
+    @SuppressWarnings("deprecation")
+    private String publicPath(String name) {
+        String fallback = Environment.getExternalStorageDirectory().getAbsolutePath() + "/" + Environment.DIRECTORY_DOWNLOADS + "/Handschrift/" + name;
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return fallback;
+        try (Cursor cur = activity.getContentResolver().query(MediaStore.Downloads.EXTERNAL_CONTENT_URI,
+                new String[]{MediaStore.MediaColumns.DATA}, MediaStore.MediaColumns.DISPLAY_NAME + "=?", new String[]{name}, null)) {
+            if (cur != null && cur.moveToFirst() && cur.getString(0) != null) return cur.getString(0);
+        } catch (Exception ignored) { }
+        return fallback;
     }
 
     private void showClipReport(String report, Saved saved) {
