@@ -42,6 +42,8 @@ const EN = {
   'Nur Samsung-Notes-Datei': 'Samsung Notes file only',
   'Test: Zwischenablage': 'Test: clipboard',
   'Zwischenablage untersuchen': 'Inspect clipboard',
+  'Diese Android-App ist zu alt. Bitte die neueste APK installieren (Version unten unter „Über die App“).': 'This Android app is too old. Please install the latest APK (version shown under “About the app”).',
+  'Funktioniert nur in der Android-App (APK), nicht auf der Webseite.': 'Only works in the Android app (APK), not on the website.',
   'In Samsung Notes ein paar Striche mit dem Lasso markieren und „Kopieren“ tippen. Dann hierher wechseln und den Knopf drücken. Die App speichert, was in der Zwischenablage liegt, als Datei (Download/Handschrift/zwischenablage-test.zip).': 'In Samsung Notes, select a few strokes with the lasso and tap “Copy”. Then switch here and press the button. The app saves what is on the clipboard as a file (Download/Handschrift/zwischenablage-test.zip).',
   'Samsung Notes: zum Einfügen in eigene Notiz': 'Samsung Notes: to paste into your own note',
   'In Samsung Notes öffnen, mit dem Lasso alles markieren, „Kopieren“ und in deiner Notiz „Einfügen“. Die Striche bleiben radierbar.': 'Open in Samsung Notes, select everything with the lasso, tap “Copy” and “Paste” it into your note. The strokes stay erasable.',

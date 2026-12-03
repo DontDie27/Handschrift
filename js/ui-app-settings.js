@@ -28,10 +28,12 @@ export function initAppSettings() {
   });
 
   // Test (nur Android-App): Was legt Samsung Notes beim Kopieren in die Zwischenablage?
-  if (window.AndroidBridge?.inspectClipboard) {
-    $('#cliptest').hidden = false;
-    $('#btn-cliptest').addEventListener('click', () => window.AndroidBridge.inspectClipboard());
-  }
+  $('#btn-cliptest').addEventListener('click', () => {
+    if (typeof window.AndroidBridge?.inspectClipboard === 'function') window.AndroidBridge.inspectClipboard();
+    else toast(t(window.AndroidBridge
+      ? 'Diese Android-App ist zu alt. Bitte die neueste APK installieren (Version unten unter „Über die App“).'
+      : 'Funktioniert nur in der Android-App (APK), nicht auf der Webseite.'), { error: true });
+  });
 
   $('#app-version').textContent = APP_VERSION;
   const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;

@@ -1,6 +1,6 @@
 // Service Worker: hält die App offline verfügbar.
 // Bei jeder Änderung an den Dateien VERSION erhöhen, dann bekommen alle Nutzer das Update.
-const VERSION = 'v17';
+const VERSION = 'v18';
 const CACHE = `handschrift-${VERSION}`;
 const FILES = [
   './',
