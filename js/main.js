@@ -105,7 +105,7 @@ function initPreview() {
       toast(err.message, { error: true });
     } finally {
       btn.disabled = false;
-      btn.textContent = t('PDF herunterladen');
+      btn.textContent = t('PDF');
     }
   });
   $('#btn-sdocx').addEventListener('click', async (e) => {

@@ -10,7 +10,6 @@ const sameValues = (values, settings) => Object.entries(values).every(([k, v]) =
 
 function initPresets() {
   const box = document.querySelector('#presets');
-  const hint = document.querySelector('#preset-hint');
   const form = document.querySelector('#preset-save');
   const nameInput = document.querySelector('#preset-name');
   let entries = [];
@@ -56,9 +55,6 @@ function initPresets() {
       e.el.setAttribute('aria-pressed', on);
       if (on && !activeEntry) activeEntry = e;
     }
-    hint.textContent = !activeEntry
-      ? t('Eigene Einstellungen (kein Preset aktiv). Mit Namen speichern, um sie wiederzuverwenden.')
-      : activeEntry.custom ? t('Eigenes Preset „{name}“ (nur auf diesem Gerät gespeichert).', { name: activeEntry.p.label }) : t(activeEntry.p.hint);
   }
 
   form.addEventListener('submit', (e) => {

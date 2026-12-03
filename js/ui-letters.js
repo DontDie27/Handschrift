@@ -97,8 +97,6 @@ function setMode(m, initial = false) {
   $('#section-letters').classList.toggle('cursive-mode', m === 'cursive');
   $('#group-tabs').hidden = m === 'cursive';
   $('#form-tabs').hidden = m !== 'cursive';
-  $('#cursive-hint').hidden = m !== 'cursive';
-  $('#print-hint').hidden = m === 'cursive';
   if (m === 'cursive') {
     pad.setMode(CURSIVE_ASPECT, (ctx, colors) => drawCursiveGuides(ctx, currentForm, colors, currentChar));
     if (!CURSIVE_CHARS.includes(currentChar)) currentChar = 'a';
@@ -205,9 +203,7 @@ function renderGrid() {
 function renderVariants() {
   const vars = state.glyphs[slot()] ?? [];
   const wrap = $('#variants');
-  $('#variants-title').textContent = vars.length
-    ? t('Gespeicherte Varianten von „{ch}“ ({n})', { ch: slotLabel(), n: vars.length })
-    : t('Noch keine Variante von „{ch}“, mehrere Varianten wirken natürlicher.', { ch: slotLabel() });
+  $('#variants-title').textContent = t('Varianten ({n})', { n: vars.length });
   wrap.replaceChildren(
     ...vars.map((v, i) => {
       const item = document.createElement('div');
@@ -240,12 +236,12 @@ function renderProgress() {
   if (mode === 'cursive') {
     const total = CURSIVE_CHARS.length * FORMS.length;
     const done = CURSIVE_CHARS.reduce((n, ch) => n + FORMS.filter((f) => state.glyphs[cursiveKey(ch, f)]?.length).length, 0);
-    $('#progress-text').textContent = t('{n} von {total} Schreibschrift-Formen gezeichnet', { n: done, total });
+    $('#progress-text').textContent = `${done} / ${total}`;
     $('#progress-bar').style.width = `${(done / total) * 100}%`;
     return;
   }
   const done = ALL_CHARS.filter((c) => state.glyphs[c]?.length).length;
-  $('#progress-text').textContent = t('{n} von {total} Zeichen gezeichnet', { n: done, total: ALL_CHARS.length });
+  $('#progress-text').textContent = `${done} / ${ALL_CHARS.length}`;
   $('#progress-bar').style.width = `${(done / ALL_CHARS.length) * 100}%`;
 }
 
@@ -269,7 +265,7 @@ function updateButtons() {
   $('#btn-clear').textContent = t(editingIndex !== null ? 'Abbrechen' : 'Löschen');
   const hint = $('#edit-hint');
   hint.hidden = editingIndex === null;
-  if (editingIndex !== null) hint.textContent = t('Variante {n} wird bearbeitet', { n: editingIndex + 1 });
+  if (editingIndex !== null) hint.textContent = t('Variante {n}', { n: editingIndex + 1 });
 }
 
 function save() {

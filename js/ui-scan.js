@@ -55,13 +55,11 @@ export function initScan() {
       const r = await scanText(tFile, transcript, (p) => (status.textContent = t('Wird erkannt … {p} %', { p: Math.round(p * 100) })));
       const st = r.stats;
       if (!r.found.length) {
-        status.textContent = t('Keine Buchstaben sicher zuordnen können ({lines} Zeilen gefunden). Stimmt der abgetippte Text genau mit dem Bild überein?', { lines: st.lines });
+        status.textContent = t('Keine Buchstaben erkannt');
         return;
       }
       result = r;
-      status.textContent = t('{matched} von {chars} Buchstaben zugeordnet ({wm} von {w} Wörtern), {d} verschiedene Zeichen. ', { matched: st.matched, chars: st.chars, wm: st.wordsMatched, w: st.words, d: st.distinct })
-        + (st.wordsMatched < st.words ? t('Unsichere Wörter (z. B. zusammenhängende Buchstaben) wurden ausgelassen. ') : '')
-        + t('Bitte prüfen und übernehmen.');
+      status.textContent = t('{d} Zeichen erkannt', { d: st.distinct });
       showResult();
     } catch (err) {
       console.error(err);
@@ -90,7 +88,7 @@ async function runScan(file) {
       return;
     }
     result = r;
-    status.textContent = t('{n} Zeichen erkannt{extra}. Bitte prüfen und übernehmen.', { n: r.found.length, extra: r.problems.length ? ` (${r.problems.join(', ')})` : '' });
+    status.textContent = t('{n} Zeichen erkannt{extra}.', { n: r.found.length, extra: r.problems.length ? ` (${r.problems.join(', ')})` : '' });
     showResult();
   } catch (err) {
     console.error(err);
@@ -139,5 +137,5 @@ function apply() {
   toast(t('{n} Zeichen übernommen', { n: chosen.length }));
   result = null;
   $('#scan-result').hidden = true;
-  $('#scan-status').textContent = t('Übernommen. Für mehr Abwechslung einfach eine zweite ausgefüllte Vorlage scannen.');
+  $('#scan-status').textContent = t('Übernommen.');
 }
