@@ -4,7 +4,7 @@ import { state, on, setText, setSetting, clearGlyphs, importGlyphs } from './sto
 import { initLetters, selectChar } from './ui-letters.js';
 import { initSettings } from './ui-settings.js';
 import { layoutDocument, renderPageToCanvas } from './renderer.js';
-import { exportPdf, exportPng, exportHandwriting, exportSamsungNotes, exportNotability } from './export.js';
+import { exportPdf, exportPng, exportHandwriting, exportSamsungNotes, exportSamsungInsert, exportNotability } from './export.js';
 import { INK_SWATCHES } from './settings.js';
 import { toast } from './ui-toast.js';
 import { initPwa } from './pwa.js';
@@ -118,6 +118,23 @@ function initPreview() {
     btn.disabled = true;
     try {
       const r = await exportSamsungNotes(doc, state.glyphs, state.settings);
+      toast(t('Samsung-Notes-Datei erstellt ({n} Striche)', { n: r.strokeCount }));
+    } catch (err) {
+      toast(err.message, { error: true });
+    } finally {
+      btn.disabled = false;
+    }
+  });
+  $('#btn-sdocx-insert').addEventListener('click', async (e) => {
+    const btn = e.currentTarget;
+    render();
+    if (doc.missing.length) {
+      const ok = confirm(t('Diese Zeichen sind noch nicht gezeichnet: {chars}\n\nSie erscheinen in einer Ersatz-Handschrift. Trotzdem exportieren?', { chars: doc.missing.join(' ') }));
+      if (!ok) return;
+    }
+    btn.disabled = true;
+    try {
+      const r = await exportSamsungInsert(doc, state.glyphs, state.settings);
       toast(t('Samsung-Notes-Datei erstellt ({n} Striche)', { n: r.strokeCount }));
     } catch (err) {
       toast(err.message, { error: true });

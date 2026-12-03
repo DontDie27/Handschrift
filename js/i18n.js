@@ -40,6 +40,8 @@ const EN = {
   'Als Bilder (PNG)': 'As images (PNG)',
   'PNG … {p} %': 'PNG … {p} %',
   'Nur Samsung-Notes-Datei': 'Samsung Notes file only',
+  'Samsung Notes: zum Einfügen in eigene Notiz': 'Samsung Notes: to paste into your own note',
+  'In Samsung Notes öffnen, mit dem Lasso alles markieren, „Kopieren“ und in deiner Notiz „Einfügen“. Die Striche bleiben radierbar.': 'Open in Samsung Notes, select everything with the lasso, tap “Copy” and “Paste” it into your note. The strokes stay erasable.',
   'Für Notability (radierbar, .note)': 'For Notability (erasable, .note)',
   'Seite {page} von {pages}': 'Page {page} of {pages}',
   '{n} Zeichen': '{n} characters',

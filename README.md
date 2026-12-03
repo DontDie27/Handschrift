@@ -210,6 +210,12 @@ Mehrseitige Texte kommen untereinander auf **eine** hohe Seite (so speichert Sam
 echte Notizen haben z. B. 1440 × 4072 = 2 × A4); sonst zeigt Samsung Notes nur die erste Seite.
 Bei Samsung-Linien ist der Seitenversatz ein Vielfaches des Linienabstands. In der kompatiblen
 PDF bleibt es bei einer Samsung-Seite je PDF-Seite.
+
+**Zum Einfügen in eine vorhandene Notiz** („Samsung Notes: zum Einfügen in eigene Notiz“):
+Samsung Notes macht eine eingefügte PDF nur zum festen Hintergrund (auch PDF-Stiftanmerkungen
+werden nicht übernommen, getestet). Darum gibt es eine `.sdocx` ohne eigene Linien, mit der
+Schrift am Seitenanfang: in Samsung Notes öffnen, mit dem Lasso alles markieren, kopieren und in
+der eigenen Notiz einfügen – die Striche bleiben einzeln radierbar.
 Jeder Strich eines Buchstabens wird als eigener Stiftstrich (Füller) gespeichert. In
 Samsung Notes lässt er sich also mit dem Radierer einzeln entfernen, verschieben
 oder umfärben, als hättest du selbst geschrieben. Die Schriftfarbe kommt aus den

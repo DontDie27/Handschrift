@@ -285,7 +285,12 @@ export function zipStore(entries, date = new Date()) {
  * Baut eine .sdocx-Datei aus dem Layout.
  * @returns {Promise<{ bytes: Uint8Array, strokeCount: number, skipped: string[] }>}
  */
-export async function buildSdocx(doc, glyphs, settings, { tall = true } = {}) {
+/**
+ * insert = true: Version „zum Einfügen“ in eine vorhandene Notiz – ohne eigene Linien,
+ * Schrift oben an den Seitenanfang gerückt, Seite nur so hoch wie nötig. In Samsung Notes
+ * öffnen, mit dem Lasso alles kopieren und in der eigenen Notiz einfügen.
+ */
+export async function buildSdocx(doc, glyphs, settings, { tall = true, insert = false } = {}) {
   const format = doc.format ?? PAGE_FORMATS.a4;
   const pageW = NOTE_WIDTH;
   const k = pageW / format.w; // Einheiten pro mm
@@ -295,12 +300,12 @@ export async function buildSdocx(doc, glyphs, settings, { tall = true } = {}) {
   const lined = settings.paper === 'samsung-lined';
   const ls = 9.45 * (format.w / 210);
   const pageStep = lined ? Math.round(format.h / ls) * ls : format.h; // mm
-  const pageH = Math.round(((tall ? doc.pages.length - 1 : 0) * pageStep + format.h) * k);
+  let pageH = Math.round(((tall ? doc.pages.length - 1 : 0) * pageStep + format.h) * k);
   const time = Date.now() * 1000; // Mikrosekunden wie Samsung Notes
   const colorBGRA = hexToBGRA(settings.inkColor);
 
   // Stiftbreite: Mittelwert der Strichbreiten in Seiteneinheiten
-  const templateType = settings.paper === 'samsung-lined' ? 1 : 0;
+  const templateType = settings.paper === 'samsung-lined' && !insert ? 1 : 0;
   const opts = { colorBGRA, time, pageW, pageH, penSize: 3, templateType };
   // tall: alle Seiten untereinander auf einer hohen Seite (Samsung-Notes-Datei);
   // sonst eine Samsung-Seite je PDF-Seite (in der kompatiblen PDF eingebettet, wie bisher)
@@ -315,6 +320,15 @@ export async function buildSdocx(doc, glyphs, settings, { tall = true } = {}) {
         all.push(oy ? { ...st, points: st.points.map(([x, y, pr]) => [x, y + oy, pr]) } : st);
       }
     });
+    if (insert && all.length) {
+      // Schrift an den Seitenanfang rücken, Seite auf den Inhalt kürzen (mind. eine A4-Höhe)
+      let minY = Infinity, maxY = -Infinity;
+      for (const st of all) for (const [, y] of st.points) { minY = Math.min(minY, y); maxY = Math.max(maxY, y); }
+      const dy = 40 - minY;
+      for (let j = 0; j < all.length; j++) all[j] = { ...all[j], points: all[j].points.map(([x, y, pr]) => [x, y + dy, pr]) };
+      pageH = Math.max(Math.round(format.h * k), Math.ceil(maxY + dy + 80));
+      opts.pageH = pageH;
+    }
     strokeCount += all.length;
     const avgWidth = all.length ? all.reduce((a, s) => a + s.width, 0) / all.length : 3;
     opts.penSize = Math.max(1, Math.round(avgWidth * 1.15 * 10) / 10);

@@ -85,6 +85,14 @@ export async function exportSamsungNotes(doc, glyphs, settings) {
   return result;
 }
 
+/** Samsung Notes zum Einfügen: ohne Linien, zum Kopieren (Lasso) in eine vorhandene Notiz. */
+export async function exportSamsungInsert(doc, glyphs, settings) {
+  const result = await buildSdocx(doc, glyphs, settings, { insert: true });
+  if (!result.strokeCount) throw new Error(t('Keine gezeichneten Buchstaben im Text'));
+  await saveBlob(new Blob([result.bytes], { type: 'application/octet-stream' }), 'Handschrift-zum-Einfuegen.sdocx');
+  return result;
+}
+
 /** Notability (iPad): echte Stiftstriche, in Notability einzeln radierbar. */
 export async function exportNotability(doc, glyphs, settings) {
   const d = new Date();
