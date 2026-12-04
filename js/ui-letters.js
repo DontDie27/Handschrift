@@ -8,7 +8,7 @@ import { DrawingPad } from './drawing.js';
 import { normalizeStrokes, denormalizeVariant, drawThumb, PAD } from './glyph.js';
 import {
   CURSIVE_CHARS, FORMS, FORM_LABEL, FORM_GUIDE, CURSIVE_ASPECT, PAD_W, key as cursiveKey, drawCursiveGuides, finalizeCursive,
-  CLUSTERS, WORD_ASPECT, WORD_SUGGESTIONS, wordKey, isWordKey,
+  CLUSTERS, WORD_ASPECT, WORD_SUGGESTIONS, wordKey, isWordKey, PRINT_PAIR_ASPECT, pairKey,
 } from './cursive.js';
 import { toast } from './ui-toast.js';
 
@@ -22,6 +22,10 @@ const PAD_SIZE_KEY = 'hs.padsize.v1';
 const MODE_KEY = 'hs.fontmode';
 
 const MODES = ['print', 'cursive', 'pairs', 'words'];
+const PAIR_STYLE_KEY = 'hs.pairstyle';
+let pairStyle = store.get(PAIR_STYLE_KEY, 'cursive') === 'print' ? 'print' : 'cursive';
+/** Speicherplatz eines Paars je nach Stil (Druckschrift „pair:ch“, Schreibschrift „cur:ch:n“). */
+const pairSlot = (p) => (pairStyle === 'print' ? pairKey(p) : cursiveKey(p, 'n'));
 let mode = MODES.includes(store.get(MODE_KEY, 'print')) ? store.get(MODE_KEY, 'print') : 'print';
 let currentChar = 'a';
 let currentForm = 'n';
@@ -34,7 +38,7 @@ let pad;
 const wide = () => mode !== 'print';
 /** Speicherplatz des aktuellen Zeichens: „a“, „cur:a:n“, „cur:sch:n“ oder „word:und“. */
 const slot = () => (mode === 'cursive' ? cursiveKey(currentChar, currentForm)
-  : mode === 'pairs' ? cursiveKey(currentChar, 'n')
+  : mode === 'pairs' ? pairSlot(currentChar)
   : mode === 'words' ? wordKey(currentChar) : currentChar);
 /** Gezeichnete Wörter (Profil) + Vorschläge. */
 const wordList = () => [...new Set([
@@ -43,7 +47,8 @@ const wordList = () => [...new Set([
 ])];
 const chars = () => (mode === 'cursive' ? CURSIVE_CHARS : mode === 'pairs' ? CLUSTERS : mode === 'words' ? wordList() : ALL_CHARS);
 const slotLabel = () => (mode === 'cursive' ? `${currentChar} · ${t(FORM_LABEL[currentForm])}` : currentChar);
-const padWidth = () => PAD.size * (mode === 'words' ? WORD_ASPECT : mode === 'print' ? 1 : CURSIVE_ASPECT);
+const padWidth = () => PAD.size * (mode === 'words' ? WORD_ASPECT : mode === 'print' ? 1
+  : mode === 'pairs' && pairStyle === 'print' ? PRINT_PAIR_ASPECT : CURSIVE_ASPECT);
 
 export function initLetters() {
   pad = new DrawingPad($('#pad'), {
@@ -72,6 +77,15 @@ export function initLetters() {
   for (const b of document.querySelectorAll('#font-mode [data-mode]')) {
     b.addEventListener('click', () => setMode(b.dataset.mode));
   }
+  for (const b of document.querySelectorAll('#pair-style [data-style]')) {
+    b.addEventListener('click', () => {
+      pairStyle = b.dataset.style;
+      store.set(PAIR_STYLE_KEY, pairStyle);
+      setMode('pairs');
+    });
+  }
+  // Stift & Kasten: beim Zeichnen automatisch zuklappen (kein versehentliches Verstellen)
+  $('#pad').addEventListener('pointerdown', () => { $('#pad-options').open = false; });
   $('#word-form').addEventListener('submit', (e) => {
     e.preventDefault();
     const w = $('#word-input').value.trim().replace(/\s+/g, '');
@@ -117,13 +131,21 @@ function setMode(m, initial = false) {
     b.setAttribute('aria-pressed', b.dataset.mode === m);
   }
   const sec = $('#section-letters');
-  sec.classList.toggle('cursive-mode', m === 'cursive' || m === 'pairs');
+  sec.classList.toggle('cursive-mode', m === 'cursive' || (m === 'pairs' && pairStyle === 'cursive'));
+  sec.classList.toggle('pair-print-mode', m === 'pairs' && pairStyle === 'print');
+  $('#pair-style').hidden = m !== 'pairs';
+  for (const b of document.querySelectorAll('#pair-style [data-style]')) {
+    b.classList.toggle('active', b.dataset.style === pairStyle);
+    b.setAttribute('aria-pressed', b.dataset.style === pairStyle);
+  }
   sec.classList.toggle('words-mode', m === 'words');
   $('#group-tabs').hidden = m !== 'print';
   $('#form-tabs').hidden = m !== 'cursive';
   $('#word-form').hidden = m !== 'words';
   if (m === 'cursive') {
     pad.setMode(CURSIVE_ASPECT, (ctx, colors) => drawCursiveGuides(ctx, currentForm, colors, currentChar));
+  } else if (m === 'pairs' && pairStyle === 'print') {
+    pad.setMode(PRINT_PAIR_ASPECT, null);
   } else if (m === 'pairs') {
     pad.setMode(CURSIVE_ASPECT, (ctx, colors) => {
       // Hilfsbuchstaben wie bei „Normal“; Ausgang richtet sich nach dem letzten Buchstaben des Paars
@@ -152,7 +174,7 @@ export function selectChar(ch, form) {
   if (form) currentForm = form;
   editingIndex = null;
   activeGroup = groupOf(ch)?.id ?? activeGroup;
-  pad.guideChar = mode === 'cursive' || mode === 'pairs' ? '' : ch;
+  pad.guideChar = mode === 'cursive' || (mode === 'pairs' && pairStyle === 'cursive') ? '' : ch;
   pad.clear();
   $('#current-char').textContent = slotLabel();
   renderTabs();
@@ -222,7 +244,7 @@ function renderGrid() {
         }
         b.append(dots);
       } else {
-        const sk = mode === 'pairs' ? cursiveKey(ch, 'n') : mode === 'words' ? wordKey(ch) : ch;
+        const sk = mode === 'pairs' ? pairSlot(ch) : mode === 'words' ? wordKey(ch) : ch;
         const count = state.glyphs[sk]?.length ?? 0;
         b.className = 'tile' + (count ? ' done' : '') + (ch === currentChar ? ' current' : '');
         b.title = count ? t('{ch}: {n} Variante(n)', { ch, n: count }) : t('{ch}: noch nicht gezeichnet', { ch });
@@ -275,7 +297,7 @@ function renderVariants() {
 function renderProgress() {
   if (mode === 'pairs' || mode === 'words') {
     const list = mode === 'pairs' ? CLUSTERS : wordList();
-    const done = list.filter((c) => state.glyphs[mode === 'pairs' ? cursiveKey(c, 'n') : wordKey(c)]?.length).length;
+    const done = list.filter((c) => state.glyphs[mode === 'pairs' ? pairSlot(c) : wordKey(c)]?.length).length;
     $('#progress-text').textContent = `${done} / ${list.length}`;
     $('#progress-bar').style.width = `${(done / list.length) * 100}%`;
     return;
@@ -318,7 +340,7 @@ function updateButtons() {
 function save() {
   if (pad.isEmpty) return;
   const variant = mode === 'cursive' ? finalizeCursive(pad.strokes, currentForm, currentChar)
-    : mode === 'pairs' ? finalizeCursive(pad.strokes, 'n', currentChar.slice(-1))
+    : mode === 'pairs' && pairStyle === 'cursive' ? finalizeCursive(pad.strokes, 'n', currentChar.slice(-1))
     : normalizeStrokes(pad.strokes);
   if (!variant) { toast(t('Nichts zwischen den Hilfsbuchstaben gezeichnet'), { error: true }); return; }
   if (editingIndex !== null) replaceVariant(slot(), editingIndex, variant);
@@ -344,7 +366,7 @@ function jumpToNextMissing() {
   const start = slots.findIndex(([ch, f]) => ch === currentChar && (f === null || f === currentForm));
   for (let k = 1; k <= slots.length; k++) {
     const [ch, f] = slots[(start + k) % slots.length];
-    const sk = f ? cursiveKey(ch, f) : mode === 'pairs' ? cursiveKey(ch, 'n') : mode === 'words' ? wordKey(ch) : ch;
+    const sk = f ? cursiveKey(ch, f) : mode === 'pairs' ? pairSlot(ch) : mode === 'words' ? wordKey(ch) : ch;
     if (!state.glyphs[sk]?.length) {
       selectChar(ch, f || undefined);
       pad.render();

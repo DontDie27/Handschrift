@@ -6,7 +6,7 @@ import { PAGE_FORMATS } from './settings.js';
 import { mulberry32, centered } from './random.js';
 import { drawStroke } from './glyph.js';
 import { measureHandwriting, normalizeGlyph } from './naturalize.js';
-import { isCursiveChar, formFor, key as cursiveKey, CLUSTERS, wordKey, isWordKey } from './cursive.js';
+import { isCursiveChar, formFor, key as cursiveKey, CLUSTERS, wordKey, isWordKey, pairKey } from './cursive.js';
 import { prepareVariant, fallbackGlyph, typicalPenWidth } from './glyph-prep.js';
 import { exitType, entryType, liftsAfter, gapFactor, ovalEntry, ligature } from './ligature.js';
 
@@ -157,8 +157,9 @@ export function layoutDocument(text, glyphs, s) {
   // Schreibschrift: Form je nach Vorgänger (Wortanfang / Anschluss oben / normal), sonst Druckschrift
   const cursiveOn = s.script === 'cursive';
   const useUnits = !s.__plain; // beim Lernen der Abstände nur Einzelbuchstaben
-  // Gezeichnete Buchstabenpaare (längste zuerst)
-  const clusters = cursiveOn && useUnits ? CLUSTERS.filter((c) => glyphs[cursiveKey(c, 'n')]?.length).sort((a, b) => b.length - a.length) : [];
+  // Gezeichnete Buchstabenpaare (längste zuerst): Schreibschrift „cur:ch:n“, Druckschrift „pair:ch“
+  const unitKey = (u) => (cursiveOn ? cursiveKey(u, 'n') : pairKey(u));
+  const clusters = useUnits ? CLUSTERS.filter((c) => glyphs[unitKey(c)]?.length).sort((a, b) => b.length - a.length) : [];
   function splitUnits(chars) {
     const out = [];
     for (let i = 0; i < chars.length;) {
@@ -193,7 +194,7 @@ export function layoutDocument(text, glyphs, s) {
     }
     const units = splitUnits(Array.from(word));
     const items = units.map((u, i) => {
-      if (u.length > 1) { const g = pick(cursiveKey(u, 'n')); g.shown = u; return g; }
+      if (u.length > 1) { const g = pick(unitKey(u)); g.shown = u; return g; }
       return pickInWord(u, units[i - 1]?.slice(-1));
     });
     items.forEach((g, i) => {

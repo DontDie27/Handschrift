@@ -45,6 +45,9 @@ export function joinFor(form, ch) {
 export const CLUSTERS = ['sch', 'ch', 'ck', 'ei', 'ie', 'au', 'en', 'er', 'st', 'ss', 'll', 'tt'];
 /** Ganze Wörter: breiter Kasten, Schlüssel „word:<wort>“; werden 1:1 übernommen. */
 export const WORD_ASPECT = 3.6;
+/** Paare in Druckschrift: eigener Kasten ohne Hilfsbuchstaben, Schlüssel „pair:<paar>“. */
+export const PRINT_PAIR_ASPECT = 1.8;
+export const pairKey = (p) => `pair:${p}`;
 export const wordKey = (w) => `word:${w}`;
 export const isWordKey = (k) => k.startsWith('word:');
 export const WORD_SUGGESTIONS = ['und', 'die', 'der', 'das', 'ist', 'ich', 'nicht', 'ein', 'eine', 'mit', 'auf', 'sich', 'auch', 'wir', 'sie', 'zu', 'den', 'dem', 'von', 'für'];

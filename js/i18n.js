@@ -40,6 +40,8 @@ const EN = {
   'Als Bilder (PNG)': 'As images (PNG)',
   'PNG … {p} %': 'PNG … {p} %',
   'Nur Samsung-Notes-Datei': 'Samsung Notes file only',
+  'Sonderzeichen': 'Symbols',
+  'Stift & Kasten': 'Pen & box',
   'Paare': 'Pairs',
   'Wörter': 'Words',
   'Wort': 'Word',

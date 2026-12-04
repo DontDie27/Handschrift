@@ -171,7 +171,8 @@ unteren Linie (nur dort; andere Papiere unverändert).
   (`hs.profiles.v1`; Zeichen unter `hs.glyphs.v1` bzw. `hs.glyphs.<id>`). Auswahl in „Meine Schrift“
   und – bei mehreren – im Bereich „Aussehen“.
 - **Paare** (`CLUSTERS` in `cursive.js`): sch, ch, ck, ei, ie, au, en, er, st, ss, ll, tt als
-  zusammenhängende Schreibschrift-Einheit (`cur:<paar>:n`). Beim Schreiben ersetzt das längste
+  zusammenhängende Einheit, für Schreibschrift (`cur:<paar>:n`, mit Hilfsbuchstaben) und
+  Druckschrift (`pair:<paar>`, eigener Kasten). Beim Schreiben ersetzt das längste
   gezeichnete Paar die Einzelbuchstaben; Verbindungen richten sich nach erstem/letztem Buchstaben.
 - **Wörter** (`word:<wort>`): ganze Wörter im breiten Kasten. Steht das Wort im Text (Satzzeichen
   am Rand werden abgetrennt), wird es 1:1 übernommen. Außerdem lernt `learnedGap()` daraus den

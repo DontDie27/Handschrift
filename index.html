@@ -117,6 +117,11 @@
           <button type="button" data-mode="words">Wörter</button>
         </div>
 
+        <div id="pair-style" class="segmented" role="group" aria-label="Paare" hidden>
+          <button type="button" data-style="print">Druckschrift</button>
+          <button type="button" data-style="cursive">Schreibschrift</button>
+        </div>
+
         <div class="progress" aria-hidden="true"><div id="progress-bar"></div></div>
 
         <div id="group-tabs" class="tabs" role="tablist"></div>
@@ -145,14 +150,17 @@
               <button type="button" id="btn-clear" class="btn" title="Entf">Löschen</button>
               <button type="button" id="btn-save" class="btn primary" title="Enter">Speichern</button>
             </div>
-            <div class="field field-range">
-              <label for="brush"><span>Stiftbreite</span><output id="brush-value"></output></label>
-              <input type="range" id="brush" min="3" max="24" step="1">
-            </div>
-            <div class="field field-range">
-              <label for="pad-size"><span>Kastengröße</span><output id="pad-size-value"></output></label>
-              <input type="range" id="pad-size" min="120" max="520" step="10">
-            </div>
+            <details id="pad-options" class="pad-options">
+              <summary>Stift &amp; Kasten</summary>
+              <div class="field field-range">
+                <label for="brush"><span>Stiftbreite</span><output id="brush-value"></output></label>
+                <input type="range" id="brush" min="3" max="24" step="1">
+              </div>
+              <div class="field field-range">
+                <label for="pad-size"><span>Kastengröße</span><output id="pad-size-value"></output></label>
+                <input type="range" id="pad-size" min="120" max="520" step="10">
+              </div>
+            </details>
             <label class="switch"><input type="checkbox" id="toggle-quick"> <span>Schnell-Modus</span></label>
             <label class="switch"><input type="checkbox" id="toggle-guide" checked> <span>Vorlage anzeigen</span></label>
 

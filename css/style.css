@@ -341,3 +341,15 @@ textarea {
 .words-mode .pad-wrap { width: min(calc(var(--pad-size, 340px) * 2.6), 100%); }
 .words-mode .variant .variant-thumb { width: 150px; }
 #word-form[hidden] { display: none; }
+
+/* Paare in Druckschrift; Stift & Kasten eingeklappt */
+#pair-style[hidden] { display: none; }
+.pair-print-mode .pad-wrap { width: min(calc(var(--pad-size, 340px) * 1.8), 100%); }
+.pair-print-mode .letter-grid { grid-template-columns: repeat(auto-fill, minmax(48px, 1fr)); }
+.pad-options { border: 1px solid var(--line); border-radius: 14px; background: var(--field); padding: .2rem .8rem; }
+.pad-options[open] { padding-bottom: .8rem; }
+.pad-options > summary { cursor: pointer; padding: .45rem 0; font-size: .9rem; font-weight: 600; color: var(--muted); list-style: none; display: flex; justify-content: space-between; }
+.pad-options > summary::-webkit-details-marker { display: none; }
+.pad-options > summary::after { content: '▾'; transition: transform .15s; }
+.pad-options[open] > summary::after { transform: rotate(180deg); }
+.pad-options[open] .field { margin-top: .5rem; }

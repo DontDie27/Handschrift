@@ -5,6 +5,7 @@ export const CHAR_GROUPS = [
   { id: 'upper', label: 'Großbuchstaben', chars: 'ABCDEFGHIJKLMNOPQRSTUVWXYZÄÖÜ' },
   { id: 'digits', label: 'Ziffern', chars: '0123456789' },
   { id: 'punct', label: 'Satzzeichen', chars: '.,;:!?-–()"\'„“/+=%&€@*#' },
+  { id: 'symbols', label: 'Sonderzeichen', chars: '…‚‘’«»<>[]{}§$°²³~_|\\^·×÷±≈→←½' },
 ].map((g) => ({ ...g, chars: Array.from(g.chars) }));
 
 export const ALL_CHARS = CHAR_GROUPS.flatMap((g) => g.chars);
