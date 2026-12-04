@@ -42,6 +42,7 @@ export const SETTINGS_SCHEMA = [
   { group: 'Schrift', key: 'letterSpacing', label: 'Buchstabenabstand', type: 'range', min: -2, max: 3, step: 0.1, unit: 'mm' },
   { group: 'Schrift', key: 'wordSpacing', label: 'Wortabstand', type: 'range', min: 0.5, max: 8, step: 0.1, unit: 'mm' },
   { group: 'Schrift', key: 'messiness', label: 'Unregelmäßigkeit', type: 'range', min: 0, max: 5, step: 0.5, format: levelLabel },
+  { group: 'Schrift', key: 'printJoin', label: 'Druckschrift verbinden', type: 'range', min: 0, max: 2, step: 1, format: (v) => ['aus', 'Silben', 'viel'][v] ?? 'aus' },
   { group: 'Schrift', key: 'variation', label: 'Varianten mischen', type: 'range', min: 0, max: 5, step: 1, format: levelLabel },
 
   { group: 'Natürlichkeit', key: 'normalize', label: 'Grundlinie & Größe angleichen', type: 'range', min: 0, max: 1, step: 0.05, format: percent },
@@ -117,6 +118,7 @@ export const DEFAULT_SETTINGS = {
   script: 'print',
   inkFlow: 3,
   mistakes: 0,
+  printJoin: 1,
   inkColor: '#1b2f8a',
   ...PRESETS[0].values,
   marginLeft: 20,

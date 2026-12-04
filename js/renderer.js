@@ -9,6 +9,7 @@ import { measureHandwriting, normalizeGlyph } from './naturalize.js';
 import { isCursiveChar, formFor, key as cursiveKey, CLUSTERS, wordKey, isWordKey, pairKey } from './cursive.js';
 import { prepareVariant, fallbackGlyph, typicalPenWidth } from './glyph-prep.js';
 import { exitType, entryType, liftsAfter, gapFactor, ovalEntry, ligature } from './ligature.js';
+import { inkProfile, kernOffset, chooseVariant, PRINT_JOIN_PAIRS } from './spacing.js';
 
 /** Ersatzzeichen aus der Systemschrift (Schlüssel „__fb:<Zeichen>“), vom Layout befüllt. */
 const synthGlyphs = new Map();
@@ -129,22 +130,18 @@ export function layoutDocument(text, glyphs, s) {
         const key = `__fb:${ch}`;
         synthGlyphs.set(key, fb);
         const xs = 1 + n() * shapeJ * 0.03;
-        return { type: 'glyph', char: key, variant: 0, adv: fb.adv * xs, ns: 1, dy: 0, xs, shear: n() * shapeJ * 0.02, ys: 1 + n() * shapeJ * 0.02, wob: wobble() };
+        return { type: 'glyph', char: key, variant: 0, adv: fb.adv * xs, ns: 1, dy: 0, xs, shear: n() * shapeJ * 0.02, ys: 1 + n() * shapeJ * 0.02, wob: wobble(), pv: fb };
       }
       return { type: 'fallback', char: ch, adv: fallbackAdvance(ch) };
     }
-    let idx = 0;
-    if (vars.length > 1 && s.variation > 0 && rnd() < s.variation / 5) {
-      idx = Math.floor(rnd() * vars.length);
-      if (idx === lastVariant[ch] && rnd() < 0.7) idx = (idx + 1) % vars.length;
-    }
-    lastVariant[ch] = idx;
+    // Zuletzt benutzte Varianten sperren, unähnliche bevorzugen
+    const idx = chooseVariant(vars, (lastVariant[ch] ||= []), s.variation, rnd);
     const v = prepareVariant(vars[idx], ch);
     const { ns, dy } = normalizeGlyph(ch, idx, metrics, strength);
     const xs = 1 + n() * shapeJ * 0.03; // Breite leicht variieren
     const shear = n() * shapeJ * (v.cursive ? 0.015 : 0.035); // Neigung leicht variieren
     const ys = 1 + n() * shapeJ * 0.02; // Höhe leicht variieren
-    const g = { type: 'glyph', char: ch, variant: idx, adv: v.adv * ns * xs, ns, dy, xs, shear, ys, wob: wobble() };
+    const g = { type: 'glyph', char: ch, variant: idx, adv: v.adv * ns * xs, ns, dy, xs, shear, ys, wob: wobble(), pv: v };
     if (v.entry && v.exit) {
       g.cursive = true;
       g.entryX = v.entry.pt[0] * ns * xs;
@@ -197,9 +194,19 @@ export function layoutDocument(text, glyphs, s) {
       if (u.length > 1) { const g = pick(unitKey(u)); g.shown = u; return g; }
       return pickInWord(u, units[i - 1]?.slice(-1));
     });
+    // Druckschrift: typische Endungen (-en, -er, -ie, -el, -em) flacher und verschliffener
+    const last = items[items.length - 1];
+    const ending = units.slice(-2).join('').slice(-2);
+    if (!cursiveOn && units.length >= 3 && last?.type === 'glyph' && !last.cursive && ['en', 'er', 'ie', 'el', 'em'].includes(ending)) {
+      last.ys *= 0.92; last.xs *= 1.05; last.adv *= 1.05;
+    }
     items.forEach((g, i) => {
       const prev = items[i - 1];
       const prevCh = units[i - 1]?.slice(-1), firstCh = units[i][0];
+      // Druckschrift: Silben weich verbinden (nur wenn Strichende und -anfang nah beieinander liegen)
+      g.pjoin = i > 0 && printJoin > 0 && g.type === 'glyph' && prev.type === 'glyph' && !g.cursive && !prev.cursive
+        && /^\p{Ll}$/u.test(prevCh ?? '') && /^\p{Ll}$/u.test(firstCh)
+        && (printJoin >= 2 || PRINT_JOIN_PAIRS.has(prevCh + firstCh));
       const both = i > 0 && !!g.cursive && !!prev.cursive;
       // Stift absetzen nach s, x, z (Großbuchstaben sind ohnehin nicht verbunden)
       g.lift = both && liftsAfter(prevCh);
@@ -225,32 +232,62 @@ export function layoutDocument(text, glyphs, s) {
   const joinGap = Math.max(0.05, 0.008 * em + s.letterSpacing * 0.3 + learned * em);
   let lastExit = 0;
 
+  // Druckschrift: Abstand nach der Tinte (Tintenprofil) statt nach der Box
+  const printJoin = s.printJoin ?? 1;
+  const inkGap = Math.max(0.03 * em * 0.3, s.letterSpacing + 0.008 * em);
+  const profOf = (g) => (g.prof ||= g.pv ? inkProfile(g.pv, g) : null);
+  /** Anfang des Buchstabens g hinter prev (mm), null = nach Box. */
+  function kernAfter(prev, prevX, prevE, g, gE) {
+    if (!prev || prev.type !== 'glyph' || g.type !== 'glyph') return null;
+    const a = profOf(prev), b = profOf(g);
+    if (!a || !b) return null;
+    const off = kernOffset(a, prevE, b, gE, inkGap, prev.adv, g.adv);
+    return off == null ? null : prevX + off;
+  }
   function width(items) {
-    let right = 0, cursor = 0, exit = 0;
+    let right = 0, cursor = 0, exit = 0, prevLeft = 0;
     items.forEach((g, i) => {
-      const left = g.joinPrev || g.lift ? exit + joinGap * g.gapF - g.joinX * em : i ? cursor + s.letterSpacing : 0;
+      const left = g.joinPrev || g.lift ? exit + joinGap * g.gapF - g.joinX * em
+        : i ? kernAfter(items[i - 1], prevLeft, em, g, em) ?? cursor + s.letterSpacing : 0;
       if (g.cursive) exit = left + g.exitX * em;
       cursor = left + g.adv * em;
+      prevLeft = left;
       right = Math.max(right, cursor);
     });
     return right;
   }
+  // Schreibbewegung innerhalb eines Worts: Grundlinie wandert, Neigung und Größe je Wort leicht anders
+  let prevInWord = null, wDy = 0, wShear = 0, wScale = 1;
+  function startWord() {
+    prevInWord = null;
+    wDy = 0;
+    wShear = n() * 0.03 * (0.5 + mess * 0.25);
+    wScale = 1 + n() * 0.025 * (0.5 + mess * 0.25);
+  }
   function place(g) {
-    const scale = 1 + n() * mess * 0.025;
+    const scale = (1 + n() * mess * 0.025) * wScale;
     const join = g.joinPrev && !atLineStart;
     const close = (join || g.lift) && !atLineStart;
-    const gx = close ? lastExit + joinGap * g.gapF * (1 + n() * shapeJ * 0.25) - g.joinX * em * scale : x + n() * mess * 0.08;
-    page.items.push({
+    const kern = !close && !atLineStart && prevInWord ? kernAfter(prevInWord, prevInWord.x, prevInWord.em * prevInWord.scale, g, em * scale) : null;
+    const gx = close ? lastExit + joinGap * g.gapF * (1 + n() * shapeJ * 0.25) - g.joinX * em * scale
+      : (kern ?? x) + n() * mess * 0.08;
+    wDy = wDy * 0.65 + n() * em * 0.012 * (0.6 + mess * 0.3);
+    const item = {
       ...g,
       joinPrev: join,
+      pjoin: !!g.pjoin && !atLineStart,
       cut: join ? g.cut : 0,
       em,
       scale,
+      shear: (g.shear ?? 0) + wShear,
       x: gx,
-      y: y + (x - lineStartX) * slope + n() * mess * 0.12
+      y: y + (x - lineStartX) * slope + n() * mess * 0.12 + wDy
         + Math.sin(((x - lineStartX) / wavePeriod) * Math.PI * 2 + wavePhase) * wave * 0.12,
       rot: n() * mess * 0.02,
-    });
+    };
+    delete item.pv; delete item.prof;
+    page.items.push(item);
+    prevInWord = { ...item, pv: g.pv, prof: g.prof };
     if (g.cursive) lastExit = gx + g.exitX * em * scale;
     x = gx + g.adv * em * scale + s.letterSpacing + n() * shapeJ * 0.08;
     atLineStart = false;
@@ -295,12 +332,14 @@ export function layoutDocument(text, glyphs, s) {
       else x += gap;
       pendingSpace = 0;
       if (slip) {
+        startWord();
         const x0 = x;
         for (const g of slip) place(g);
         strike(x0, x - s.letterSpacing);
         x += s.wordSpacing;
       }
       const tooLong = width(items) > maxX - s.marginLeft - 1;
+      startWord();
       for (const g of items) {
         // Nur ein Wort, das länger als eine ganze Zeile ist, zeichenweise umbrechen
         if (tooLong && !atLineStart && x + g.adv * em > maxX) newLine();
@@ -388,8 +427,10 @@ export function pageStrokeList(page, glyphs, k) {
   const out = [];
   let open = null; // Strich, der am Ende des letzten Schreibschrift-Buchstabens offen ist
   const flush = () => { if (open) out.push(open); open = null; };
+  let lastPrint = null; // letzter Strich des vorigen Druckschrift-Buchstabens (für Silben-Verbindungen)
   for (const it of page.items) {
     if (it.type === 'strike') {
+      lastPrint = null;
       flush();
       out.push({ width: it.w * k, points: it.pts.map(([x, y]) => [x * k, y * k, 0.6]) });
       continue;
@@ -400,9 +441,26 @@ export function pageStrokeList(page, glyphs, k) {
     const strokes = itemStrokes(it, variant, k);
     if (!it.cursive || !variant.entry || !variant.exit) {
       flush();
-      out.push(...strokes);
+      let rest = strokes, joinedIdx = -1;
+      if (it.pjoin && lastPrint && strokes.length) {
+        const a = out[lastPrint.idx], b = strokes[0];
+        const p = a.points[a.points.length - 1], q = b.points[0];
+        const emPx = it.em * k * it.scale, pa = lastPrint.it, baseA = pa.y * k, baseB = it.y * k;
+        const inBody = (pt, base) => pt[1] > base - 0.34 * emPx && pt[1] < base + 0.06 * emPx;
+        const ok = Math.hypot(q[0] - p[0], q[1] - p[1]) < 0.5 * emPx && q[0] > p[0] - 0.05 * emPx
+          && p[0] > (pa.x + 0.45 * pa.adv * pa.em * pa.scale) * k && q[0] < (it.x + 0.5 * it.adv * it.em * it.scale) * k
+          && inBody(p, baseA) && inBody(q, baseB);
+        if (ok) {
+          out[lastPrint.idx] = { width: (a.width + b.width) / 2, points: [...a.points, ...ligature(a, b, { emPx, step: Math.max(0.5, 0.12 * k) }), ...b.points] };
+          rest = strokes.slice(1);
+          joinedIdx = lastPrint.idx;
+        }
+      }
+      out.push(...rest);
+      lastPrint = strokes.length ? { idx: rest.length ? out.length - 1 : joinedIdx, it } : null;
       continue;
     }
+    lastPrint = null;
     const { entry, exit } = variant;
     let cur = startAt(strokes[entry.s], entry.end);
     if (it.joinPrev && open) {

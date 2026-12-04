@@ -192,6 +192,21 @@ erscheint oben „Version X verfügbar · Installieren“. Die APK wird geladen
 (`AndroidBridge.installUpdate`, nur von diesem Zweig) und der
 Android-Installer geöffnet. Beim ersten Mal fragt Android, ob die App Updates installieren darf.
 
+## Natürliche Druckschrift (`js/spacing.js`)
+
+- **Kerning nach Tinte:** Für jede Variante wird ein Tintenprofil berechnet (linker/rechter Rand
+  in 16 Höhenbändern, nach Formvariation). Der nächste Buchstabe rückt heran, bis die Tinte in
+  einem Band (inkl. Nachbarbändern) den Mindestabstand erreicht – höchstens 30 % Boxüberlappung.
+  So rutschen Buchstaben unter Querstriche (t, f, T) und in Öffnungen (c, e, r).
+- **Schreibbewegung:** Grundlinie wandert innerhalb eines Worts (gedämpfter Zufallsweg), Neigung
+  und Größe schwanken je Wort leicht.
+- **Variantenwahl:** zuletzt benutzte Varianten eines Zeichens sind gesperrt, unter den übrigen
+  wird die zur vorigen unähnlichere Hälfte bevorzugt (Breite, Höhe, Schwerpunkt, Neigung).
+- **Endungen** -en, -er, -ie, -el, -em etwas flacher und breiter.
+- **Druckschrift verbinden** (aus / Silben / viel): Strichende und -anfang benachbarter
+  Buchstaben werden mit einer G1-stetigen Bézierkurve verbunden, wenn sie nah beieinander im
+  Buchstabenkörper liegen.
+
 ## Dateistruktur
 
 | Datei | Aufgabe |
@@ -208,6 +223,7 @@ Android-Installer geöffnet. Beim ersten Mal fragt Android, ob die App Updates i
 | `js/cursive.js` | Schreibschrift: Formen, Hilfsbuchstaben, Ausschneiden, Skelett-Weg |
 | `js/ui-profiles.js` | Mehrere Handschriften: Auswahl, neu, umbenennen, löschen |
 | `js/updates.js` | Android: neue Version auf GitHub finden und installieren |
+| `js/spacing.js` | Tintenprofil-Kerning, Variantenwahl, Silben für Druckschrift |
 | `js/ligature.js` | Verbindungen: Aus-/Einstiegstypen, Kerning, Stift absetzen, Bézier-Übergang |
 | `js/glyph-prep.js` | Aufbereitung beim Schreiben: Ein-/Ausgang, Punkte, Top-Joins, Ersatz-Striche |
 | `js/glyph.js` | Geometrie: Hilfslinien, Normalisierung, Strich-Rendering |
