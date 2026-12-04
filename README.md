@@ -200,8 +200,18 @@ Android-Installer geöffnet. Beim ersten Mal fragt Android, ob die App Updates i
   So rutschen Buchstaben unter Querstriche (t, f, T) und in Öffnungen (c, e, r).
 - **Schreibbewegung:** Grundlinie wandert innerhalb eines Worts (gedämpfter Zufallsweg), Neigung
   und Größe schwanken je Wort leicht.
-- **Variantenwahl:** zuletzt benutzte Varianten eines Zeichens sind gesperrt, unter den übrigen
-  wird die zur vorigen unähnlichere Hälfte bevorzugt (Breite, Höhe, Schwerpunkt, Neigung).
+- **Variantenwahl (Rotation):** eine Variante kommt erst wieder, wenn alle anderen benutzt wurden;
+  unter den übrigen wird die zur vorigen unähnlichere Hälfte bevorzugt. Jedes Vorkommen wird
+  zusätzlich leicht verformt (zwei Rauschfrequenzen) und an den Strichenden etwas gekürzt –
+  auch eine wiederverwendete Variante ist nie exakt gleich.
+- **Zwei Abstandsregeln:** im Buchstabenkörper (x-Höhe) mindestens etwa eine Strichbreite
+  (kein Verschmelzen bei „in“, „lt“), darüber/darunter enger (Unterschneiden). Jeder Abstand
+  schwankt leicht.
+- **Lernen aus eigenen Wörtern:** Größe angleichen, dann Breite vergleichen. Schreibst du im Wort
+  enger, werden die Einzelbuchstaben etwas schmaler (nicht die Abstände kleiner).
+- **Grundlinie:** zwei überlagerte, niederfrequente Wellen je Zeile + Zufallsweg im Wort.
+- **Tintendichte:** jeder Buchstabe leicht unterschiedlich kräftig (auch in Samsung Notes und
+  Notability, als Farbton je Strich).
 - **Endungen** -en, -er, -ie, -el, -em etwas flacher und breiter.
 - **Druckschrift verbinden** (aus / Silben / viel): Strichende und -anfang benachbarter
   Buchstaben werden mit einer G1-stetigen Bézierkurve verbunden, wenn sie nah beieinander im

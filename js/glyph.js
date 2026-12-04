@@ -12,6 +12,14 @@ export const PAD = {
   descender: 0.88, // Unterlänge
 };
 
+/** Tintenfarbe leicht aufgehellt (t = 0 … ~0.15), simuliert ungleichmäßige Tintendichte. */
+export function tinted(hex, t) {
+  if (!t) return hex;
+  const h = hex.replace('#', '');
+  const c = [0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16));
+  return '#' + c.map((v) => Math.round(v + (255 - v) * t).toString(16).padStart(2, '0')).join('');
+}
+
 export function pressureFactor(p) {
   return 0.7 + 0.6 * (p ?? 0.5);
 }

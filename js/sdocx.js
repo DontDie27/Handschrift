@@ -14,6 +14,7 @@
 import { PAGE_FORMATS } from './settings.js';
 import { pageStrokeList } from './renderer.js';
 import { densify } from './vectorize.js';
+import { tinted } from './glyph.js';
 
 const NOTE_TEMPLATE_B64 =
   'BwMAAAQIAAAABICODACgDwAAAAABAAAA+sByA6tABgAOhDMFq0AGAKAFAADoDwAAAAAAACAAAACgDwAAVQEAAGkAAAAAAAAAAAACvwEEAAAAAKAPAAAkADIzZmExNmM4LWE0ODAtMTFmMC05MWIyLTkzYmFkMWQ2NzhmYS3BcgOrQAYAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAEIAAAAGABsAAAABAAEMAAAAAAQAAAAAAAAAABMAAAABAAIAAAD/AAAAAAAAAAAAAAAADAAAAAAAAAAAAAAAAAAAAJsAAAAHAD4AAAABBAQBAAAABAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWQAAAA4AAABUAGgAaQBzAEkAcwBUAGgAZQBUAGkAdABsAGUAAAAAAAEAAAAUAAYAAAAAAAAAAQAAAAAAAAAAAAAAAABwQQAAAAAAAHBBAAAAAAAAAAAAAAAAAAAADwAAAAIAAAAAAAEAAgAAbgEAAGkAAAAAAAAAAAACvwEEAAAAAKAPAAAkADIzZmExZGJjLWE0ODAtMTFmMC1iNTEyLWM3OTg5MWI5YzJhZZnBcgOrQAYAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAEIAAAAGABsAAAABAAEMAAAAAAQAAAAAAAAAABMAAAABAAIAAAD/AAAAAAAAAAAAAAAADAAAAAAAAAAAAAAAAAAAALQAAAAHAD4AAAABBAQBIAAABAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAcQAAAAAAAAACAAAAGAADAAAAAAAAAAAAAAABAAAAAACIQQAAAAAYAAEAAAAAAAAAAAAAAAEAAAAlJSX/AAAAAAEAAAAUAAMAAAAAAAAAAQAAAAAAAAAAAAAAAACAQQAAIEEAAIBBAAAgQQAAAAAAAAAAAAAAAg8AAAACAAAAAAABAAIAAAAAAAD/////AAAAAAAAAACGAAAAAgABAAAACQAxADgAOwAwADsAMQAwADAAOwAAAAAAMwBjAG8AbQAuAHMAYQBtAHMAdQBuAGcALgBhAG4AZAByAG8AaQBkAC4AcwBkAGsALgBwAGUAbgAuAHAAZQBuAC4AcAByAGUAbABvAGEAZAAuAEYAbwB1AG4AdABhAGkAbgBQAGUAbgAAAAAAngAAADMAYwBvAG0ALgBzAGEAbQBzAHUAbgBnAC4AYQBuAGQAcgBvAGkAZAAuAHMAZABrAC4AcABlAG4ALgBwAGUAbgAuAHAAcgBlAGwAbwBhAGQALgBGAG8AdQBuAHQAYQBpAG4AUABlAG4AMzMjQf9fM/8BAAAAAAAAAAAAHgAAAAEAAAAAAAAAAAAAAA8PY0PNzEw/AACAPwAAEAACAAAAAgAAAJHWp35n4kLhiafR7NWglCmDkfibnuy3jJN5CKjgEcf/';
@@ -106,7 +107,8 @@ function pageStrokes(page, glyphs, k) {
 
 // ---------------------------------------------------------------- Strich-Objekt
 
-async function strokeObject(stroke, { colorBGRA, penSize, time, pageW, pageH }) {
+async function strokeObject(stroke, { colorBGRA: baseColor, ink, penSize, time, pageW, pageH }) {
+  const colorBGRA = stroke.tint ? hexToBGRA(tinted(ink, stroke.tint)) : baseColor;
   // Koordinaten auf 1/32 quantisieren, Deltas aus quantisierten Absolutwerten (kein Drift)
   // Dichte Stiftpunkte (≤ 1,5 Einheiten), sonst zeichnet Samsungs Füller gepunktete Linien
   let pts = densify(stroke.points, 1.5);
@@ -306,7 +308,7 @@ export async function buildSdocx(doc, glyphs, settings, { tall = true, insert = 
 
   // Stiftbreite: Mittelwert der Strichbreiten in Seiteneinheiten
   const templateType = settings.paper === 'samsung-lined' && !insert ? 1 : 0;
-  const opts = { colorBGRA, time, pageW, pageH, penSize: 3, templateType };
+  const opts = { colorBGRA, ink: settings.inkColor, time, pageW, pageH, penSize: 3, templateType };
   // tall: alle Seiten untereinander auf einer hohen Seite (Samsung-Notes-Datei);
   // sonst eine Samsung-Seite je PDF-Seite (in der kompatiblen PDF eingebettet, wie bisher)
   const groups = tall ? [doc.pages] : doc.pages.map((pg) => [pg]);

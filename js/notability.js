@@ -14,6 +14,7 @@
 import { SESSION_TEMPLATE, METADATA_TEMPLATE } from './notability-template.js';
 import { pageStrokeList, renderPageToCanvas } from './renderer.js';
 import { zipStore } from './sdocx.js';
+import { tinted } from './glyph.js';
 
 const DOC_WIDTH = 574;
 const PAGE_HEIGHT = (DOC_WIDTH * 11) / 8.5; // US Letter, wie in der Vorlage
@@ -190,7 +191,10 @@ function inkHash(doc, glyphs, settings) {
         points.push(...coords);
         numPoints.push(coords.length / 2);
         widths.push(Math.max(0.6, st.width));
-        colors.push(...rgba);
+        if (st.tint) {
+          const h = tinted(settings.inkColor, st.tint).replace('#', '');
+          colors.push(parseInt(h.slice(0, 2), 16), parseInt(h.slice(2, 4), 16), parseInt(h.slice(4, 6), 16), 255);
+        } else colors.push(...rgba);
         styles.push(3); // wie in der Vorlage (Stift)
         uuids.push(...randomUUIDBytes());
         for (const [, , p] of anchors) {

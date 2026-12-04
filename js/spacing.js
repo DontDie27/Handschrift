@@ -33,12 +33,17 @@ export function inkProfile(v, { ns = 1, xs = 1, ys = 1, shear = 0, dy = 0 } = {}
   return { left, right };
 }
 
+/** Bänder im Buchstabenkörper (zwischen Grundlinie und x-Höhe): dort bleibt ein echter Abstand. */
+const BODY = Array.from({ length: BANDS }, (_, b) => { const yc = Y0 + (b + 0.5) * BAND_H; return yc > -0.27 && yc < 0.03; });
+
 /**
- * Abstand vom Anfang des vorigen zum Anfang des nächsten Buchstabens (mm), damit die Tinte
- * mindestens `gap` mm auseinander liegt. Nachbarbänder zählen mit (schräge Kanten).
- * Begrenzt auf höchstens 30 % Überlappung der Boxen. null = kein gemeinsames Band.
+ * Abstand vom Anfang des vorigen zum Anfang des nächsten Buchstabens (mm). Im Buchstabenkörper
+ * muss die Tinte mindestens `gapBody` auseinander liegen (kein Verschmelzen bei „in“, „lt“),
+ * darüber und darunter nur `gapOuter` (Unterschneiden von Querstrichen, Bögen, Unterlängen).
+ * Nachbarbänder zählen mit (schräge Kanten). Höchstens 30 % Überlappung der Boxen.
+ * null = kein gemeinsames Band.
  */
-export function kernOffset(prev, prevE, next, nextE, gap, prevAdv, nextAdv) {
+export function kernOffset(prev, prevE, next, nextE, gapBody, prevAdv, nextAdv, gapOuter = gapBody * 0.45) {
   let need = -Infinity;
   for (let b = 0; b < BANDS; b++) {
     const r = prev.right[b];
@@ -46,7 +51,8 @@ export function kernOffset(prev, prevE, next, nextE, gap, prevAdv, nextAdv) {
     for (let d = -1; d <= 1; d++) {
       const l = next.left[b + d];
       if (l === undefined || Number.isNaN(l)) continue;
-      need = Math.max(need, r * prevE - l * nextE + gap * (d ? 0.6 : 1));
+      const gap = BODY[b] && BODY[b + d] ? gapBody : gapOuter;
+      need = Math.max(need, r * prevE - l * nextE + gap * (d ? 0.7 : 1));
     }
   }
   if (need === -Infinity) return null;
@@ -81,20 +87,21 @@ const dist = (a, b) => Math.hypot(...a.map((x, i) => x - b[i]));
 export function chooseVariant(vars, history, level, rnd) {
   const n = vars.length;
   if (n === 1 || !(level > 0)) return 0;
-  // Sperrfenster: bei viel Mischen die letzte Hälfte der Varianten, mindestens die letzte
-  const win = Math.max(1, Math.min(n - 1, Math.round((n - 1) * Math.min(1, level / 5) * 0.6)));
+  // Sperrfenster: bei voller Mischung alle anderen Varianten erst einmal benutzen (Rotation),
+  // erst danach darf eine Variante wiederkommen. Bei wenig Mischung kürzer.
+  const win = Math.max(1, Math.min(n - 1, Math.round((n - 1) * Math.min(1, level / 4))));
   const recent = history.slice(-win);
   let cand = [];
   for (let i = 0; i < n; i++) if (!recent.includes(i)) cand.push(i);
   const last = history[history.length - 1];
-  if (last != null && last < n && cand.length > 2) {
+  if (last != null && last < n && cand.length > 3) {
     const fl = features(vars[last]);
     cand.sort((a, b) => dist(features(vars[b]), fl) - dist(features(vars[a]), fl));
     cand = cand.slice(0, Math.max(2, Math.ceil(cand.length / 2))); // unähnlichere Hälfte
   }
   const idx = cand[Math.floor(rnd() * cand.length)];
   history.push(idx);
-  if (history.length > 12) history.shift();
+  if (history.length > 40) history.shift();
   return idx;
 }
 

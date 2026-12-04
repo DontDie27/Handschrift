@@ -4,7 +4,7 @@
 // Durch die Trennung lassen sich später z. B. Vektor-PDF oder SVG-Export ergänzen.
 import { PAGE_FORMATS } from './settings.js';
 import { mulberry32, centered } from './random.js';
-import { drawStroke } from './glyph.js';
+import { drawStroke, tinted } from './glyph.js';
 import { measureHandwriting, normalizeGlyph } from './naturalize.js';
 import { isCursiveChar, formFor, key as cursiveKey, CLUSTERS, wordKey, isWordKey, pairKey } from './cursive.js';
 import { prepareVariant, fallbackGlyph, typicalPenWidth } from './glyph-prep.js';
@@ -33,18 +33,34 @@ function fallbackAdvance(ch) {
 }
 
 /**
- * Abstand zwischen verbundenen Buchstaben aus selbst geschriebenen Wörtern lernen:
- * Wort einmal aus Einzelbuchstaben setzen und mit der echten Breite vergleichen.
- * Ergebnis: Korrektur pro Verbindung in em (gecacht je Glyphen-Stand).
+ * Aus selbst geschriebenen Wörtern lernen, wie eng du im Fluss schreibst: Wort einmal aus
+ * Einzelbuchstaben setzen und mit dem echten Wort vergleichen. Die Größe wird vorher angeglichen
+ * (Wörter schreibt man oft größer als einzelne Buchstaben).
+ * @returns {{ gap: number, ratio: number }} gap = Korrektur je Verbindung (em),
+ *          ratio = echte / zusammengesetzte Breite (< 1: Buchstaben im Wort schmaler)
  */
 const learnCache = new WeakMap();
+const NONE = { gap: 0, ratio: 1 };
 export function learnedGap(glyphs, s) {
+  const cursive = s.script === 'cursive';
+  const has = (c) => (cursive ? isCursiveChar(c) && (glyphs[cursiveKey(c, 'n')]?.length || glyphs[cursiveKey(c, 's')]?.length) : glyphs[c]?.length);
   const words = Object.keys(glyphs).filter(isWordKey).map((k) => k.slice(5))
-    .filter((w) => w.length >= 2 && Array.from(w).every((c) => isCursiveChar(c) && (glyphs[cursiveKey(c, 'n')]?.length || glyphs[cursiveKey(c, 's')]?.length)));
-  const sig = `${words.join(',')}|${s.letterSpacing}|${s.normalize}|${Object.values(glyphs).reduce((n, v) => n + v.length, 0)}`;
+    .filter((w) => w.length >= 2 && Array.from(w).every(has));
+  if (!words.length) return NONE;
+  const sig = `${s.script}|${words.join(',')}|${s.letterSpacing}|${s.normalize}|${Object.values(glyphs).reduce((n, v) => n + v.length, 0)}`;
   const hit = learnCache.get(glyphs);
+  if (hit?.busy) return NONE;
   if (hit && hit.sig === sig) return hit.val;
-  const deltas = [];
+  learnCache.set(glyphs, { busy: true });
+  const extent = (strokes, scale) => {
+    let l = Infinity, r = -Infinity, t = Infinity, b = -Infinity;
+    for (const st of strokes) for (const [x, y] of st.points) {
+      const w = st.width / 2;
+      l = Math.min(l, x - w); r = Math.max(r, x + w); t = Math.min(t, y); b = Math.max(b, y);
+    }
+    return { w: (r - l) / scale, h: (b - t) / scale };
+  };
+  const gaps = [], ratios = [];
   for (const w of words) {
     const doc = layoutDocument(w, glyphs, {
       ...s, __plain: true, letterSize: 10, messiness: 0, shapeJitter: 0, baselineWave: 0, lineDrift: 0,
@@ -52,16 +68,17 @@ export function learnedGap(glyphs, s) {
     });
     const n = doc.pages[0].items.filter((i) => i.type === 'glyph').length;
     if (n < 2) continue;
-    // Tintenbreite (wie beim gezeichneten Wort) in mm, k = 1 Pixel pro mm
-    let left = Infinity, right = -Infinity;
-    for (const st of pageStrokeList(doc.pages[0], glyphs, 1)) for (const [x] of st.points) {
-      left = Math.min(left, x - st.width / 2); right = Math.max(right, x + st.width / 2);
+    const made = extent(pageStrokeList(doc.pages[0], glyphs, 1), 10); // in em (Schriftgröße 10 mm, 1 px/mm)
+    for (const v of glyphs[wordKey(w)]) {
+      const real = extent(v.strokes, 1);
+      const size = real.h > 0.05 && made.h > 0.05 ? real.h / made.h : 1; // Größe angleichen
+      const rw = real.w / Math.max(0.6, Math.min(1.6, size));
+      gaps.push((rw - made.w) / (n - 1));
+      ratios.push(rw / made.w);
     }
-    const real = glyphs[wordKey(w)].reduce((a, v) => a + v.adv, 0) / glyphs[wordKey(w)].length;
-    deltas.push((real - (right - left) / 10) / (n - 1));
   }
-  deltas.sort((a, b) => a - b);
-  const val = deltas.length ? Math.max(-0.06, Math.min(0.12, deltas[Math.floor(deltas.length / 2)])) : 0;
+  const med = (a) => { const v = [...a].sort((x, y) => x - y); return v.length ? v[Math.floor(v.length / 2)] : 0; };
+  const val = gaps.length ? { gap: Math.max(-0.06, Math.min(0.12, med(gaps))), ratio: med(ratios) || 1 } : NONE;
   learnCache.set(glyphs, { sig, val });
   return val;
 }
@@ -89,7 +106,7 @@ export function layoutDocument(text, glyphs, s) {
   const wave = s.baselineWave ?? 0;
   let page = null;
   let lineIdx = 0, x = 0, y = 0, lineStartX = 0, slope = 0, atLineStart = true;
-  let marginDrift = 0, wavePhase = 0, wavePeriod = 80;
+  let marginDrift = 0, wavePhase = 0, wavePeriod = 80, wavePhase2 = 0, wavePeriod2 = 25;
   // Samsung-Notes-Linien: Schrift mittig zwischen die Linien setzen statt auf die untere Linie
   let lineLift = 0;
   if (s.paper === 'samsung-lined') {
@@ -115,11 +132,21 @@ export function layoutDocument(text, glyphs, s) {
     slope = n() * s.lineDrift * 0.006;
     wavePhase = rnd() * Math.PI * 2;
     wavePeriod = 60 + rnd() * 70; // mm
+    wavePhase2 = rnd() * Math.PI * 2;
+    wavePeriod2 = 18 + rnd() * 16; // mm
     atLineStart = true;
   }
   const penW = typicalPenWidth(glyphs);
+  const learned = !s.__plain ? learnedGap(glyphs, s) : NONE;
+  const squeeze = s.script !== 'cursive' && learned.ratio < 1 ? Math.max(0.9, 1 - (1 - learned.ratio) * 0.4) : 1;
   // Organisches Rauschen: sanfte, je Buchstabe andere Verformung (keine exakten Klone)
-  const wobble = () => ({ a: shapeJ * 0.0035 * (0.6 + rnd()), f: 9 + rnd() * 8, p1: rnd() * 6.3, p2: rnd() * 6.3 });
+  // Organisches Rauschen: zwei Frequenzen (fein + großflächig), je Vorkommen anders. So sieht auch
+  // eine wiederverwendete Variante nie exakt gleich aus. Dazu leicht unterschiedliche Strichenden.
+  const wobble = () => ({
+    a: shapeJ * 0.0035 * (0.6 + rnd()), f: 9 + rnd() * 8, p1: rnd() * 6.3, p2: rnd() * 6.3,
+    a2: shapeJ * 0.004 * (0.5 + rnd()), f2: 3 + rnd() * 3, p3: rnd() * 6.3, p4: rnd() * 6.3,
+    ts: rnd(), te: rnd(),
+  });
   function pick(ch) {
     const vars = glyphs[ch];
     if (!vars?.length) {
@@ -138,7 +165,8 @@ export function layoutDocument(text, glyphs, s) {
     const idx = chooseVariant(vars, (lastVariant[ch] ||= []), s.variation, rnd);
     const v = prepareVariant(vars[idx], ch);
     const { ns, dy } = normalizeGlyph(ch, idx, metrics, strength);
-    const xs = 1 + n() * shapeJ * 0.03; // Breite leicht variieren
+    // Breite leicht variieren; Einzelbuchstaben (nicht ganze Wörter) im Fluss etwas schmaler
+    const xs = (1 + n() * shapeJ * 0.03) * (v.cursive || isWordKey(ch) ? 1 : squeeze);
     const shear = n() * shapeJ * (v.cursive ? 0.015 : 0.035); // Neigung leicht variieren
     const ys = 1 + n() * shapeJ * 0.02; // Höhe leicht variieren
     const g = { type: 'glyph', char: ch, variant: idx, adv: v.adv * ns * xs, ns, dy, xs, shear, ys, wob: wobble(), pv: v };
@@ -228,20 +256,27 @@ export function layoutDocument(text, glyphs, s) {
   }
   // Kompaktes Kerning in Schreibschrift: kleiner Anschlussabstand, leicht variierend;
   // aus selbst geschriebenen Wörtern gelernt (Abstand zwischen den Buchstaben wie in echt)
-  const learned = cursiveOn && useUnits ? learnedGap(glyphs, s) : 0;
-  const joinGap = Math.max(0.05, 0.008 * em + s.letterSpacing * 0.3 + learned * em);
+  const joinGap = Math.max(0.05, 0.008 * em + s.letterSpacing * 0.3 + (cursiveOn ? learned.gap : 0) * em);
   let lastExit = 0;
 
   // Druckschrift: Abstand nach der Tinte (Tintenprofil) statt nach der Box
   const printJoin = s.printJoin ?? 1;
-  const inkGap = Math.max(0.03 * em * 0.3, s.letterSpacing + 0.008 * em);
+  // Abstand der Tinte: im Buchstabenkörper ein echter Zwischenraum, darüber/darunter darf es enger
+  // werden. Der gelernte Wert (aus deinen Wörtern) ist in em und passt so zu jeder Schriftgröße.
+  // Druckschrift: Schreibst du im Wort enger, werden die Buchstaben etwas schmaler (nicht die
+  // Abstände kleiner – sonst verschmelzen „in“, „lt“); schreibst du weiter, wächst der Abstand.
+  // Grundwert etwa eine Strichbreite (so eng schreibt man im Fluss, ohne dass Buchstaben verschmelzen)
+  const gapBody = Math.max(penW * 0.9 * em, s.letterSpacing + penW * 0.9 * em + (!cursiveOn && learned.ratio >= 1 ? Math.max(0, learned.gap) * em : 0));
+  const gapOuter = Math.max(0.012 * em, gapBody * 0.4);
   const profOf = (g) => (g.prof ||= g.pv ? inkProfile(g.pv, g) : null);
   /** Anfang des Buchstabens g hinter prev (mm), null = nach Box. */
   function kernAfter(prev, prevX, prevE, g, gE) {
     if (!prev || prev.type !== 'glyph' || g.type !== 'glyph') return null;
     const a = profOf(prev), b = profOf(g);
     if (!a || !b) return null;
-    const off = kernOffset(a, prevE, b, gE, inkGap, prev.adv, g.adv);
+    // Abstand je Buchstabenpaar leicht unterschiedlich (wie beim echten Schreiben)
+    const vary = 1 + n() * 0.35 * Math.min(1, (mess + shapeJ) / 4);
+    const off = kernOffset(a, prevE, b, gE, gapBody * vary, prev.adv, g.adv, gapOuter * vary);
     return off == null ? null : prevX + off;
   }
   function width(items) {
@@ -274,6 +309,8 @@ export function layoutDocument(text, glyphs, s) {
     wDy = wDy * 0.65 + n() * em * 0.012 * (0.6 + mess * 0.3);
     const item = {
       ...g,
+      // Tintendichte je Buchstabe leicht unterschiedlich (0 = volle Farbe)
+      tint: Math.max(0, 0.04 + n() * 0.09 * Math.min(1, (s.inkFlow ?? 3) / 3)),
       joinPrev: join,
       pjoin: !!g.pjoin && !atLineStart,
       cut: join ? g.cut : 0,
@@ -282,7 +319,8 @@ export function layoutDocument(text, glyphs, s) {
       shear: (g.shear ?? 0) + wShear,
       x: gx,
       y: y + (x - lineStartX) * slope + n() * mess * 0.12 + wDy
-        + Math.sin(((x - lineStartX) / wavePeriod) * Math.PI * 2 + wavePhase) * wave * 0.12,
+        + (Math.sin(((x - lineStartX) / wavePeriod) * Math.PI * 2 + wavePhase) * 0.7
+          + Math.sin(((x - lineStartX) / wavePeriod2) * Math.PI * 2 + wavePhase2) * 0.3) * wave * Math.max(0.12, em * 0.012),
       rot: n() * mess * 0.02,
     };
     delete item.pv; delete item.prof;
@@ -400,19 +438,30 @@ export function itemStrokes(it, variant, k) {
   const w = it.wob;
   const cos = Math.cos(it.rot), sin = Math.sin(it.rot);
   const ox = it.x * k + half, oy = it.y * k;
-  return variant.strokes.map((st) => ({
+  return variant.strokes.map((st, si) => {
+    let pts = st.points;
+    // Druckschrift: Strichanfang/-ende je Vorkommen etwas kürzer (bis 7 % der Punkte)
+    if (w?.ts != null && !it.cursive && pts.length >= 10) {
+      const f = (v) => (v * (si + 1) * 7.13) % 1;
+      const a = Math.floor(f(w.ts) * 0.07 * pts.length), b = Math.floor(f(w.te) * 0.07 * pts.length);
+      pts = pts.slice(a, pts.length - b);
+    }
+    return {
     width: st.width * em * it.scale * ns,
-    points: st.points.map(([x0, y0, p]) => {
+    tint: it.tint,
+    points: pts.map(([x0, y0, p]) => {
       // organische Verformung (stetig, daher bleiben Verbindungen glatt)
-      const x = w ? x0 + w.a * Math.sin(w.f * y0 + w.p1) : x0;
-      const y = w ? y0 + w.a * 0.7 * Math.sin(w.f * x0 + w.p2) : y0;
+      let x = w ? x0 + w.a * Math.sin(w.f * y0 + w.p1) : x0;
+      let y = w ? y0 + w.a * 0.7 * Math.sin(w.f * x0 + w.p2) : y0;
+      if (w?.a2) { x += w.a2 * Math.sin(w.f2 * y0 + w.p3); y += w.a2 * 0.6 * Math.sin(w.f2 * x0 + w.p4); }
       const y1 = y * ns * ys + dy;
       const x1 = x * ns * xs - shear * y1;
       const lx = (x1 * em - half) * it.scale;
       const ly = y1 * em * it.scale;
       return [ox + lx * cos - ly * sin, oy + lx * sin + ly * cos, p];
     }),
-  }));
+    };
+  });
 }
 
 /** Orientiert einen Strich so, dass `end` (0 = Anfang, 1 = Ende) am Anfang liegt. */
@@ -524,7 +573,11 @@ export function paintPage(ctx, doc, pageIndex, glyphs, s, k) {
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
   ctx.textBaseline = 'alphabetic';
-  for (const st of pageStrokeList(page, glyphs, k)) drawStroke(ctx, st, 1);
+  for (const st of pageStrokeList(page, glyphs, k)) {
+    ctx.strokeStyle = ctx.fillStyle = tinted(s.inkColor, st.tint);
+    drawStroke(ctx, st, 1);
+  }
+  ctx.strokeStyle = ctx.fillStyle = s.inkColor;
   for (const it of page.items) {
     if (it.type === 'glyph') continue;
     const emPx = it.em * k;
