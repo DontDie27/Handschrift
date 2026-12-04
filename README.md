@@ -225,6 +225,16 @@ Android-Installer geöffnet. Beim ersten Mal fragt Android, ob die App Updates i
   Buchstaben werden mit einer G1-stetigen Bézierkurve verbunden, wenn sie nah beieinander im
   Buchstabenkörper liegen.
 
+## Designs (`css/designs.css`)
+
+Unter Einstellungen → **Design**: Flat Design, Glassmorphism (Grund-Design in `style.css`),
+Neumorphism, Skeuomorphism, Minimalism, Brutalist, Hand-drawn – jeweils hell und dunkel.
+Gewählt über `<html data-design="…">` (gespeichert in `hs.design`, schon vor dem ersten Zeichnen
+gesetzt). `css/designs.css` wird aus `tools/build-designs.py` erzeugt (Farbvariablen je Design
+für hell/dunkel + eigene Regeln); nach Änderungen `python3 tools/build-designs.py` ausführen.
+Nur Glassmorphism nutzt einen Weichzeichner; alle anderen Designs kommen ohne Bilder und ohne
+externe Schriften aus.
+
 ## Dateistruktur
 
 | Datei | Aufgabe |

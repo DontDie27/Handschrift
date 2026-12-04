@@ -13,11 +13,38 @@ function applyTheme(theme) {
   else delete document.documentElement.dataset.theme;
 }
 
+function applyDesign(d) {
+  if (d && d !== 'glass') document.documentElement.dataset.design = d;
+  else delete document.documentElement.dataset.design;
+  syncThemeColor();
+}
+
+/** Farbe der Browser-/Statusleiste an das Design anpassen. */
+function syncThemeColor() {
+  const meta = document.querySelector('meta[name="theme-color"]');
+  if (!meta) return;
+  requestAnimationFrame(() => {
+    const bg = getComputedStyle(document.documentElement).getPropertyValue('--bg').trim();
+    if (bg) meta.setAttribute('content', bg);
+  });
+}
+
 export function initAppSettings() {
   const langSel = $('#app-lang');
   for (const [code, name] of Object.entries(LANGUAGES)) langSel.add(new Option(name, code));
   langSel.value = lang;
   langSel.addEventListener('change', () => setLanguage(langSel.value));
+
+  // Design (Glassmorphism, Flat, Neumorphism …): sofort anwenden, Statusleistenfarbe anpassen
+  const designSel = $('#app-design');
+  let design = 'glass';
+  try { design = localStorage.getItem('hs.design') || 'glass'; } catch {}
+  designSel.value = design;
+  applyDesign(design);
+  designSel.addEventListener('change', () => {
+    try { localStorage.setItem('hs.design', designSel.value); } catch {}
+    applyDesign(designSel.value);
+  });
 
   const themeSel = $('#app-theme');
   let theme = 'system';
@@ -26,6 +53,7 @@ export function initAppSettings() {
   themeSel.addEventListener('change', () => {
     try { localStorage.setItem('hs.theme', themeSel.value); } catch {}
     applyTheme(themeSel.value);
+    syncThemeColor();
   });
 
   $('#app-version').textContent = APP_VERSION;

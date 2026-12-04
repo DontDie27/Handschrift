@@ -1,12 +1,12 @@
 // Service Worker: hält die App offline verfügbar.
 // Bei jeder Änderung an den Dateien VERSION erhöhen, dann bekommen alle Nutzer das Update.
-const VERSION = 'v27';
+const VERSION = 'v28';
 const CACHE = `handschrift-${VERSION}`;
 const FILES = [
   './',
   'index.html',
   'manifest.webmanifest',
-  'css/style.css',
+  'css/style.css', 'css/designs.css',
   'js/main.js', 'js/store.js', 'js/settings.js', 'js/ui-settings.js', 'js/alphabet.js',
   'js/ui-letters.js', 'js/ui-toast.js', 'js/drawing.js', 'js/glyph.js', 'js/random.js',
   'js/renderer.js', 'js/naturalize.js', 'js/export.js', 'js/pdf-writer.js', 'js/sdocx.js', 'js/pwa.js', 'js/notability.js', 'js/notability-template.js', 'js/scan.js', 'js/scan-template.js', 'js/ui-scan.js', 'js/text-scan.js', 'js/vectorize.js', 'js/i18n.js', 'js/nav.js', 'js/ui-app-settings.js', 'js/version.js', 'js/cursive.js', 'js/glyph-prep.js', 'js/ligature.js', 'js/ui-profiles.js', 'js/updates.js', 'js/spacing.js',

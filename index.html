@@ -16,8 +16,10 @@
   <script>
     // Gespeichertes Design vor dem ersten Zeichnen setzen (kein Aufblitzen)
     try { const t = localStorage.getItem('hs.theme'); if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t; } catch {}
+    try { const d = localStorage.getItem('hs.design'); if (d && d !== 'glass') document.documentElement.dataset.design = d; } catch {}
   </script>
   <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/designs.css">
 </head>
 <body>
   <div class="bg" aria-hidden="true"></div>
@@ -228,6 +230,18 @@
           <div class="setting-row">
             <label for="app-lang">Sprache</label>
             <select id="app-lang"></select>
+          </div>
+          <div class="setting-row">
+            <label for="app-design">Design</label>
+            <select id="app-design">
+              <option value="flat">Flat Design</option>
+              <option value="glass">Glassmorphism</option>
+              <option value="neu">Neumorphism</option>
+              <option value="skeuo">Skeuomorphism</option>
+              <option value="minimal">Minimalism</option>
+              <option value="brutal">Brutalist</option>
+              <option value="hand">Hand-drawn</option>
+            </select>
           </div>
           <div class="setting-row">
             <label for="app-theme">Darstellung</label>
