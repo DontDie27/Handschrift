@@ -165,6 +165,30 @@ Buchstabe N zu N+1:
 Bei der Vorlage „Samsung Notes liniert“ steht die Schrift mittig zwischen den Linien statt auf der
 unteren Linie (nur dort; andere Papiere unverändert).
 
+## Mehrere Handschriften, Paare, Wörter, Verschreiber
+
+- **Mehrere Handschriften** (`js/ui-profiles.js`, `store.js`): Profile mit eigenen Zeichen
+  (`hs.profiles.v1`; Zeichen unter `hs.glyphs.v1` bzw. `hs.glyphs.<id>`). Auswahl in „Meine Schrift“
+  und – bei mehreren – im Bereich „Aussehen“.
+- **Paare** (`CLUSTERS` in `cursive.js`): sch, ch, ck, ei, ie, au, en, er, st, ss, ll, tt als
+  zusammenhängende Schreibschrift-Einheit (`cur:<paar>:n`). Beim Schreiben ersetzt das längste
+  gezeichnete Paar die Einzelbuchstaben; Verbindungen richten sich nach erstem/letztem Buchstaben.
+- **Wörter** (`word:<wort>`): ganze Wörter im breiten Kasten. Steht das Wort im Text (Satzzeichen
+  am Rand werden abgetrennt), wird es 1:1 übernommen. Außerdem lernt `learnedGap()` daraus den
+  Abstand zwischen verbundenen Buchstaben: Wort aus Einzelbuchstaben setzen, Tintenbreite mit dem
+  echten Wort vergleichen, Median der Abweichung pro Verbindung.
+- **Verschreiber** (Einstellung, aus/selten/manchmal/oft): Wortanfang schreiben, ein- oder zweimal
+  durchstreichen, Wort neu schreiben. Die Streichung ist ein normaler Stiftstrich (auch in Samsung
+  Notes / Notability radierbar).
+
+## Updates der Android-App (`js/updates.js`)
+
+Jede Version wird als GitHub-Release `v<Version>` mit `Handschrift.apk` veröffentlicht. Die App
+prüft beim Start (höchstens alle 6 Stunden) und über „Nach Updates suchen“ die REST-API
+`releases/latest`; ist die Version neuer, erscheint oben „Version X verfügbar · Installieren“.
+Die APK wird geladen (`AndroidBridge.installUpdate`, nur von diesem Repository) und der
+Android-Installer geöffnet. Beim ersten Mal fragt Android, ob die App Updates installieren darf.
+
 ## Dateistruktur
 
 | Datei | Aufgabe |
@@ -179,6 +203,8 @@ unteren Linie (nur dort; andere Papiere unverändert).
 | `js/naturalize.js` | Angleichung von Grundlinie und Größe aus den eigenen Maßen |
 | `js/notability.js` | Notability-Notiz (.note) mit Bézier-Stiftstrichen |
 | `js/cursive.js` | Schreibschrift: Formen, Hilfsbuchstaben, Ausschneiden, Skelett-Weg |
+| `js/ui-profiles.js` | Mehrere Handschriften: Auswahl, neu, umbenennen, löschen |
+| `js/updates.js` | Android: neue Version auf GitHub finden und installieren |
 | `js/ligature.js` | Verbindungen: Aus-/Einstiegstypen, Kerning, Stift absetzen, Bézier-Übergang |
 | `js/glyph-prep.js` | Aufbereitung beim Schreiben: Ein-/Ausgang, Punkte, Top-Joins, Ersatz-Striche |
 | `js/glyph.js` | Geometrie: Hilfslinien, Normalisierung, Strich-Rendering |

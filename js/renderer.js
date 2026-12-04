@@ -6,7 +6,7 @@ import { PAGE_FORMATS } from './settings.js';
 import { mulberry32, centered } from './random.js';
 import { drawStroke } from './glyph.js';
 import { measureHandwriting, normalizeGlyph } from './naturalize.js';
-import { isCursiveChar, formFor, key as cursiveKey } from './cursive.js';
+import { isCursiveChar, formFor, key as cursiveKey, CLUSTERS, wordKey, isWordKey } from './cursive.js';
 import { prepareVariant, fallbackGlyph, typicalPenWidth } from './glyph-prep.js';
 import { exitType, entryType, liftsAfter, gapFactor, ovalEntry, ligature } from './ligature.js';
 
@@ -29,6 +29,40 @@ function fallbackAdvance(ch) {
     fallbackCache.set(ch, (measureCtx.measureText(ch).width / 100) * FALLBACK_SCALE);
   }
   return fallbackCache.get(ch);
+}
+
+/**
+ * Abstand zwischen verbundenen Buchstaben aus selbst geschriebenen Wörtern lernen:
+ * Wort einmal aus Einzelbuchstaben setzen und mit der echten Breite vergleichen.
+ * Ergebnis: Korrektur pro Verbindung in em (gecacht je Glyphen-Stand).
+ */
+const learnCache = new WeakMap();
+export function learnedGap(glyphs, s) {
+  const words = Object.keys(glyphs).filter(isWordKey).map((k) => k.slice(5))
+    .filter((w) => w.length >= 2 && Array.from(w).every((c) => isCursiveChar(c) && (glyphs[cursiveKey(c, 'n')]?.length || glyphs[cursiveKey(c, 's')]?.length)));
+  const sig = `${words.join(',')}|${s.letterSpacing}|${s.normalize}|${Object.values(glyphs).reduce((n, v) => n + v.length, 0)}`;
+  const hit = learnCache.get(glyphs);
+  if (hit && hit.sig === sig) return hit.val;
+  const deltas = [];
+  for (const w of words) {
+    const doc = layoutDocument(w, glyphs, {
+      ...s, __plain: true, letterSize: 10, messiness: 0, shapeJitter: 0, baselineWave: 0, lineDrift: 0,
+      marginJitter: 0, marginLeft: 10, marginRight: 10, pageFormat: 'a4', variation: 0, mistakes: 0, normalize: s.normalize,
+    });
+    const n = doc.pages[0].items.filter((i) => i.type === 'glyph').length;
+    if (n < 2) continue;
+    // Tintenbreite (wie beim gezeichneten Wort) in mm, k = 1 Pixel pro mm
+    let left = Infinity, right = -Infinity;
+    for (const st of pageStrokeList(doc.pages[0], glyphs, 1)) for (const [x] of st.points) {
+      left = Math.min(left, x - st.width / 2); right = Math.max(right, x + st.width / 2);
+    }
+    const real = glyphs[wordKey(w)].reduce((a, v) => a + v.adv, 0) / glyphs[wordKey(w)].length;
+    deltas.push((real - (right - left) / 10) / (n - 1));
+  }
+  deltas.sort((a, b) => a - b);
+  const val = deltas.length ? Math.max(-0.06, Math.min(0.12, deltas[Math.floor(deltas.length / 2)])) : 0;
+  learnCache.set(glyphs, { sig, val });
+  return val;
 }
 
 /**
@@ -122,6 +156,19 @@ export function layoutDocument(text, glyphs, s) {
 
   // Schreibschrift: Form je nach Vorgänger (Wortanfang / Anschluss oben / normal), sonst Druckschrift
   const cursiveOn = s.script === 'cursive';
+  const useUnits = !s.__plain; // beim Lernen der Abstände nur Einzelbuchstaben
+  // Gezeichnete Buchstabenpaare (längste zuerst)
+  const clusters = cursiveOn && useUnits ? CLUSTERS.filter((c) => glyphs[cursiveKey(c, 'n')]?.length).sort((a, b) => b.length - a.length) : [];
+  function splitUnits(chars) {
+    const out = [];
+    for (let i = 0; i < chars.length;) {
+      let u = null;
+      if (isCursiveChar(chars[i])) u = clusters.find((c) => chars.slice(i, i + c.length).join('') === c) ?? null;
+      out.push(u ?? chars[i]);
+      i += u ? u.length : 1;
+    }
+    return out;
+  }
   function pickInWord(ch, prevCh) {
     if (cursiveOn && isCursiveChar(ch)) {
       const form = formFor(ch, prevCh);
@@ -133,17 +180,32 @@ export function layoutDocument(text, glyphs, s) {
     return pick(ch);
   }
   function wordItems(word) {
-    const chars = Array.from(word);
-    const items = chars.map((ch, i) => pickInWord(ch, chars[i - 1]));
+    // Ganzes Wort selbst gezeichnet? Dann 1:1 übernehmen (Satzzeichen am Rand einzeln)
+    if (useUnits) {
+      const m = word.match(/^([^\p{L}]*)(\p{L}+)([^\p{L}]*)$/u);
+      if (m && glyphs[wordKey(m[2])]?.length) {
+        const w = pick(wordKey(m[2]));
+        w.shown = m[2];
+        const items = [...Array.from(m[1]).map((c) => pick(c)), w, ...Array.from(m[3]).map((c) => pick(c))];
+        for (const g of items) { g.joinPrev = false; g.lift = false; delete g.v; }
+        return items;
+      }
+    }
+    const units = splitUnits(Array.from(word));
+    const items = units.map((u, i) => {
+      if (u.length > 1) { const g = pick(cursiveKey(u, 'n')); g.shown = u; return g; }
+      return pickInWord(u, units[i - 1]?.slice(-1));
+    });
     items.forEach((g, i) => {
       const prev = items[i - 1];
+      const prevCh = units[i - 1]?.slice(-1), firstCh = units[i][0];
       const both = i > 0 && !!g.cursive && !!prev.cursive;
       // Stift absetzen nach s, x, z (Großbuchstaben sind ohnehin nicht verbunden)
-      g.lift = both && liftsAfter(chars[i - 1]);
+      g.lift = both && liftsAfter(prevCh);
       g.joinPrev = both && !g.lift;
       g.joinX = g.entryX;
       if (g.joinPrev) {
-        const ex = exitType(chars[i - 1]), en = entryType(chars[i]);
+        const ex = exitType(prevCh), en = entryType(firstCh);
         g.exitT = ex; g.entryT = en;
         g.gapF = gapFactor(ex, en);
         // Oval-Einstieg: Anlauf wird durch die Verbindung ersetzt, Abstand zur linken Oval-Kante
@@ -156,8 +218,10 @@ export function layoutDocument(text, glyphs, s) {
     });
     return items;
   }
-  // Kompaktes Kerning in Schreibschrift: kleiner Anschlussabstand, leicht variierend
-  const joinGap = Math.max(0.05, 0.008 * em + s.letterSpacing * 0.3);
+  // Kompaktes Kerning in Schreibschrift: kleiner Anschlussabstand, leicht variierend;
+  // aus selbst geschriebenen Wörtern gelernt (Abstand zwischen den Buchstaben wie in echt)
+  const learned = cursiveOn && useUnits ? learnedGap(glyphs, s) : 0;
+  const joinGap = Math.max(0.05, 0.008 * em + s.letterSpacing * 0.3 + learned * em);
   let lastExit = 0;
 
   function width(items) {
@@ -191,6 +255,24 @@ export function layoutDocument(text, glyphs, s) {
     atLineStart = false;
   }
 
+  const slipRate = useUnits ? [0, 0.015, 0.03, 0.06][s.mistakes ?? 0] ?? 0 : 0;
+  /** Durchstreichen (ein bis zwei leicht schräge, unruhige Striche über die x-Höhe). */
+  function strike(x0, x1) {
+    const yb = page.items[page.items.length - 1]?.y ?? y;
+    const passes = rnd() < 0.4 ? 2 : 1;
+    for (let p = 0; p < passes; p++) {
+      const pts = [];
+      const a = x0 - 0.06 * em, b = x1 + 0.05 * em, n0 = 9;
+      const ym = yb - (0.12 + (p ? 0.05 : 0) + n() * 0.02) * em, tilt = n() * 0.04 * em;
+      for (let i = 0; i <= n0; i++) {
+        const t0 = i / n0;
+        const px = p % 2 ? b + (a - b) * t0 : a + (b - a) * t0;
+        pts.push([px, ym + (t0 - 0.5) * tilt + n() * 0.012 * em]);
+      }
+      page.items.push({ type: 'strike', pts, w: penW * em * 1.05 });
+    }
+  }
+
   newLine();
   const paragraphs = text.replace(/\r/g, '').replace(/\t/g, '    ').split('\n');
   paragraphs.forEach((para, pi) => {
@@ -199,14 +281,28 @@ export function layoutDocument(text, glyphs, s) {
     for (const word of para.split(' ')) {
       if (!word) { if (!atLineStart) pendingSpace += s.wordSpacing; continue; }
       const items = wordItems(word);
-      const w = width(items);
+      // Verschreiber: Wortanfang schreiben, durchstreichen, Wort neu schreiben
+      let slip = null;
+      const core = word.replace(/[^\p{L}]/gu, '');
+      if (slipRate && core.length >= 4 && rnd() < slipRate) {
+        const k = 2 + Math.floor(rnd() * Math.min(core.length - 2, 4));
+        slip = wordItems(core.slice(0, k));
+      }
+      const w = width(items) + (slip ? width(slip) + s.wordSpacing : 0);
       const gap = atLineStart ? 0 : pendingSpace + s.wordSpacing;
       if (!atLineStart && x + gap + w > maxX) newLine();
       else x += gap;
       pendingSpace = 0;
+      if (slip) {
+        const x0 = x;
+        for (const g of slip) place(g);
+        strike(x0, x - s.letterSpacing);
+        x += s.wordSpacing;
+      }
+      const tooLong = width(items) > maxX - s.marginLeft - 1;
       for (const g of items) {
-        // Überlanges Wort: zeichenweise umbrechen
-        if (!atLineStart && x + g.adv * em > maxX) newLine();
+        // Nur ein Wort, das länger als eine ganze Zeile ist, zeichenweise umbrechen
+        if (tooLong && !atLineStart && x + g.adv * em > maxX) newLine();
         place(g);
       }
     }
@@ -292,6 +388,11 @@ export function pageStrokeList(page, glyphs, k) {
   let open = null; // Strich, der am Ende des letzten Schreibschrift-Buchstabens offen ist
   const flush = () => { if (open) out.push(open); open = null; };
   for (const it of page.items) {
+    if (it.type === 'strike') {
+      flush();
+      out.push({ width: it.w * k, points: it.pts.map(([x, y]) => [x * k, y * k, 0.6]) });
+      continue;
+    }
     if (it.type !== 'glyph') continue;
     const variant = variantFor(glyphs, it);
     if (!variant) continue;

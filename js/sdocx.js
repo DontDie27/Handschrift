@@ -373,6 +373,6 @@ export async function buildSdocx(doc, glyphs, settings, { tall = true, insert = 
   ]);
   zip.bytes(end); // zweite Kopie nach dem ZIP-Ende, wie Samsung Notes es schreibt
 
-  const skipped = [...new Set(doc.pages.flatMap((p) => p.items.filter((i) => i.type !== 'glyph').map((i) => i.char)))];
+  const skipped = [...new Set(doc.pages.flatMap((p) => p.items.filter((i) => i.type === 'fallback').map((i) => i.char)))];
   return { bytes: zip.result(), strokeCount, skipped };
 }

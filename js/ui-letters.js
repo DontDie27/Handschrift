@@ -1,10 +1,15 @@
-// Bereich „Meine Schrift“: Buchstaben zeichnen und verwalten (Druckschrift und Schreibschrift).
+// Bereich „Meine Schrift“: Zeichen zeichnen und verwalten.
+// Modi: Druckschrift, Schreibschrift (3 Formen je Buchstabe), Paare (zusammenhängend gezeichnete
+// Buchstabenpaare wie „sch“) und Wörter (ganze Wörter, werden 1:1 übernommen).
 import { t } from './i18n.js';
 import { CHAR_GROUPS, ALL_CHARS, groupOf } from './alphabet.js';
 import { state, on, addVariant, replaceVariant, removeVariant } from './store.js';
 import { DrawingPad } from './drawing.js';
 import { normalizeStrokes, denormalizeVariant, drawThumb, PAD } from './glyph.js';
-import { CURSIVE_CHARS, FORMS, FORM_LABEL, FORM_GUIDE, CURSIVE_ASPECT, PAD_W, key as cursiveKey, drawCursiveGuides, finalizeCursive } from './cursive.js';
+import {
+  CURSIVE_CHARS, FORMS, FORM_LABEL, FORM_GUIDE, CURSIVE_ASPECT, PAD_W, key as cursiveKey, drawCursiveGuides, finalizeCursive,
+  CLUSTERS, WORD_ASPECT, WORD_SUGGESTIONS, wordKey, isWordKey,
+} from './cursive.js';
 import { toast } from './ui-toast.js';
 
 const $ = (s) => document.querySelector(s);
@@ -16,7 +21,8 @@ const BRUSH_KEY = 'hs.brush.v1';
 const PAD_SIZE_KEY = 'hs.padsize.v1';
 const MODE_KEY = 'hs.fontmode';
 
-let mode = store.get(MODE_KEY, 'print') === 'cursive' ? 'cursive' : 'print';
+const MODES = ['print', 'cursive', 'pairs', 'words'];
+let mode = MODES.includes(store.get(MODE_KEY, 'print')) ? store.get(MODE_KEY, 'print') : 'print';
 let currentChar = 'a';
 let currentForm = 'n';
 let activeGroup = 'lower';
@@ -25,10 +31,19 @@ let quickMode = false;
 let brush = Number(store.get(BRUSH_KEY, 9)) || 9;
 let pad;
 
-/** Speicherplatz des aktuellen Zeichens: „a“ oder „cur:a:n“. */
-const slot = () => (mode === 'cursive' ? cursiveKey(currentChar, currentForm) : currentChar);
-const chars = () => (mode === 'cursive' ? CURSIVE_CHARS : ALL_CHARS);
+const wide = () => mode !== 'print';
+/** Speicherplatz des aktuellen Zeichens: „a“, „cur:a:n“, „cur:sch:n“ oder „word:und“. */
+const slot = () => (mode === 'cursive' ? cursiveKey(currentChar, currentForm)
+  : mode === 'pairs' ? cursiveKey(currentChar, 'n')
+  : mode === 'words' ? wordKey(currentChar) : currentChar);
+/** Gezeichnete Wörter (Profil) + Vorschläge. */
+const wordList = () => [...new Set([
+  ...Object.keys(state.glyphs).filter(isWordKey).map((k) => k.slice(5)),
+  ...WORD_SUGGESTIONS,
+])];
+const chars = () => (mode === 'cursive' ? CURSIVE_CHARS : mode === 'pairs' ? CLUSTERS : mode === 'words' ? wordList() : ALL_CHARS);
 const slotLabel = () => (mode === 'cursive' ? `${currentChar} · ${t(FORM_LABEL[currentForm])}` : currentChar);
+const padWidth = () => PAD.size * (mode === 'words' ? WORD_ASPECT : mode === 'print' ? 1 : CURSIVE_ASPECT);
 
 export function initLetters() {
   pad = new DrawingPad($('#pad'), {
@@ -57,6 +72,13 @@ export function initLetters() {
   for (const b of document.querySelectorAll('#font-mode [data-mode]')) {
     b.addEventListener('click', () => setMode(b.dataset.mode));
   }
+  $('#word-form').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const w = $('#word-input').value.trim().replace(/\s+/g, '');
+    if (!w) return;
+    $('#word-input').value = '';
+    selectChar(w);
+  });
 
   const brushInput = $('#brush');
   brushInput.value = brush;
@@ -81,7 +103,7 @@ export function initLetters() {
   });
 
   document.addEventListener('keydown', onKey);
-  on('glyphs', () => { renderTabs(); renderGrid(); renderForms(); renderVariants(); renderProgress(); });
+  on('glyphs', () => { editingIndex = null; renderTabs(); renderGrid(); renderForms(); renderVariants(); renderProgress(); updateButtons(); });
   on('settings', () => { pad.render(); renderVariants(); });
 
   setMode(mode, true);
@@ -94,27 +116,43 @@ function setMode(m, initial = false) {
     b.classList.toggle('active', b.dataset.mode === m);
     b.setAttribute('aria-pressed', b.dataset.mode === m);
   }
-  $('#section-letters').classList.toggle('cursive-mode', m === 'cursive');
-  $('#group-tabs').hidden = m === 'cursive';
+  const sec = $('#section-letters');
+  sec.classList.toggle('cursive-mode', m === 'cursive' || m === 'pairs');
+  sec.classList.toggle('words-mode', m === 'words');
+  $('#group-tabs').hidden = m !== 'print';
   $('#form-tabs').hidden = m !== 'cursive';
+  $('#word-form').hidden = m !== 'words';
   if (m === 'cursive') {
     pad.setMode(CURSIVE_ASPECT, (ctx, colors) => drawCursiveGuides(ctx, currentForm, colors, currentChar));
-    if (!CURSIVE_CHARS.includes(currentChar)) currentChar = 'a';
+  } else if (m === 'pairs') {
+    pad.setMode(CURSIVE_ASPECT, (ctx, colors) => {
+      // Hilfsbuchstaben wie bei „Normal“; Ausgang richtet sich nach dem letzten Buchstaben des Paars
+      drawCursiveGuides(ctx, 'n', colors, currentChar.slice(-1));
+      if (pad.showGuide) {
+        ctx.save();
+        ctx.fillStyle = colors.guide;
+        ctx.globalAlpha = 0.28;
+        ctx.font = `${((PAD.baseline - PAD.xheight) * PAD.size) / 0.5}px Georgia, "Times New Roman", serif`;
+        ctx.textAlign = 'center';
+        ctx.fillText(currentChar, PAD_W / 2, PAD.baseline * PAD.size);
+        ctx.restore();
+      }
+    });
   } else {
-    pad.setMode(1, null);
+    pad.setMode(m === 'words' ? WORD_ASPECT : 1, null);
   }
-  if (!initial || m === 'cursive') selectChar(currentChar);
-  else selectChar(currentChar);
+  if (!chars().includes(currentChar)) currentChar = chars()[0];
+  selectChar(currentChar);
   renderProgress();
 }
 
 export function selectChar(ch, form) {
-  if (mode === 'cursive' && !CURSIVE_CHARS.includes(ch)) setMode('print');
+  if (mode !== 'print' && mode !== 'words' && !chars().includes(ch)) { mode = 'print'; setMode('print'); }
   currentChar = ch;
   if (form) currentForm = form;
   editingIndex = null;
   activeGroup = groupOf(ch)?.id ?? activeGroup;
-  pad.guideChar = ch;
+  pad.guideChar = mode === 'cursive' || mode === 'pairs' ? '' : ch;
   pad.clear();
   $('#current-char').textContent = slotLabel();
   renderTabs();
@@ -125,7 +163,7 @@ export function selectChar(ch, form) {
 }
 
 function renderTabs() {
-  if (mode === 'cursive') return;
+  if (mode !== 'print') return;
   const el = $('#group-tabs');
   el.replaceChildren(
     ...CHAR_GROUPS.map((g) => {
@@ -162,7 +200,8 @@ function renderForms() {
 }
 
 function renderGrid() {
-  const list = mode === 'cursive' ? CURSIVE_CHARS : CHAR_GROUPS.find((g) => g.id === activeGroup).chars;
+  const list = mode === 'print' ? CHAR_GROUPS.find((g) => g.id === activeGroup).chars : chars();
+  if (mode === 'words' && !list.includes(currentChar)) list.unshift(currentChar);
   $('#letter-grid').replaceChildren(
     ...list.map((ch) => {
       const b = document.createElement('button');
@@ -183,7 +222,8 @@ function renderGrid() {
         }
         b.append(dots);
       } else {
-        const count = state.glyphs[ch]?.length ?? 0;
+        const sk = mode === 'pairs' ? cursiveKey(ch, 'n') : mode === 'words' ? wordKey(ch) : ch;
+        const count = state.glyphs[sk]?.length ?? 0;
         b.className = 'tile' + (count ? ' done' : '') + (ch === currentChar ? ' current' : '');
         b.title = count ? t('{ch}: {n} Variante(n)', { ch, n: count }) : t('{ch}: noch nicht gezeichnet', { ch });
         b.textContent = ch;
@@ -207,7 +247,7 @@ function renderVariants() {
   wrap.replaceChildren(
     ...vars.map((v, i) => {
       const item = document.createElement('div');
-      item.className = 'variant' + (i === editingIndex ? ' editing' : '') + (mode === 'cursive' ? ' wide' : '');
+      item.className = 'variant' + (i === editingIndex ? ' editing' : '') + (wide() ? ' wide' : '');
       const edit = document.createElement('button');
       edit.type = 'button';
       edit.className = 'variant-thumb';
@@ -233,6 +273,13 @@ function renderVariants() {
 }
 
 function renderProgress() {
+  if (mode === 'pairs' || mode === 'words') {
+    const list = mode === 'pairs' ? CLUSTERS : wordList();
+    const done = list.filter((c) => state.glyphs[mode === 'pairs' ? cursiveKey(c, 'n') : wordKey(c)]?.length).length;
+    $('#progress-text').textContent = `${done} / ${list.length}`;
+    $('#progress-bar').style.width = `${(done / list.length) * 100}%`;
+    return;
+  }
   if (mode === 'cursive') {
     const total = CURSIVE_CHARS.length * FORMS.length;
     const done = CURSIVE_CHARS.reduce((n, ch) => n + FORMS.filter((f) => state.glyphs[cursiveKey(ch, f)]?.length).length, 0);
@@ -247,7 +294,7 @@ function renderProgress() {
 
 function startEdit(i) {
   editingIndex = i;
-  pad.setStrokes(denormalizeVariant(state.glyphs[slot()][i], mode === 'cursive' ? PAD_W : PAD.size));
+  pad.setStrokes(denormalizeVariant(state.glyphs[slot()][i], padWidth()));
   renderVariants();
   updateButtons();
 }
@@ -270,7 +317,9 @@ function updateButtons() {
 
 function save() {
   if (pad.isEmpty) return;
-  const variant = mode === 'cursive' ? finalizeCursive(pad.strokes, currentForm, currentChar) : normalizeStrokes(pad.strokes);
+  const variant = mode === 'cursive' ? finalizeCursive(pad.strokes, currentForm, currentChar)
+    : mode === 'pairs' ? finalizeCursive(pad.strokes, 'n', currentChar.slice(-1))
+    : normalizeStrokes(pad.strokes);
   if (!variant) { toast(t('Nichts zwischen den Hilfsbuchstaben gezeichnet'), { error: true }); return; }
   if (editingIndex !== null) replaceVariant(slot(), editingIndex, variant);
   else addVariant(slot(), variant);
@@ -291,11 +340,11 @@ function step(dir) {
 function jumpToNextMissing() {
   const slots = mode === 'cursive'
     ? CURSIVE_CHARS.flatMap((ch) => FORMS.map((f) => [ch, f]))
-    : ALL_CHARS.map((ch) => [ch, null]);
+    : chars().map((ch) => [ch, null]);
   const start = slots.findIndex(([ch, f]) => ch === currentChar && (f === null || f === currentForm));
   for (let k = 1; k <= slots.length; k++) {
     const [ch, f] = slots[(start + k) % slots.length];
-    const sk = f ? cursiveKey(ch, f) : ch;
+    const sk = f ? cursiveKey(ch, f) : mode === 'pairs' ? cursiveKey(ch, 'n') : mode === 'words' ? wordKey(ch) : ch;
     if (!state.glyphs[sk]?.length) {
       selectChar(ch, f || undefined);
       pad.render();

@@ -38,6 +38,17 @@ export function joinFor(form, ch) {
   return TOP_EXIT.has(ch) ? { left: j.left, right: [510, XH + 2], top: true } : j;
 }
 
+/**
+ * Buchstabenpaare, die als zusammenhängende Einheit gezeichnet werden (Schlüssel „cur:<paar>:n“).
+ * Beim Schreiben ersetzen sie die einzeln zusammengesetzten Buchstaben (längstes Paar zuerst).
+ */
+export const CLUSTERS = ['sch', 'ch', 'ck', 'ei', 'ie', 'au', 'en', 'er', 'st', 'ss', 'll', 'tt'];
+/** Ganze Wörter: breiter Kasten, Schlüssel „word:<wort>“; werden 1:1 übernommen. */
+export const WORD_ASPECT = 3.6;
+export const wordKey = (w) => `word:${w}`;
+export const isWordKey = (k) => k.startsWith('word:');
+export const WORD_SUGGESTIONS = ['und', 'die', 'der', 'das', 'ist', 'ich', 'nicht', 'ein', 'eine', 'mit', 'auf', 'sich', 'auch', 'wir', 'sie', 'zu', 'den', 'dem', 'von', 'für'];
+
 export const key = (ch, form) => `cur:${ch}:${form}`;
 export const isCursiveKey = (k) => k.startsWith('cur:');
 export const parseKey = (k) => { const [, ch, form] = k.split(':'); return { ch, form }; };

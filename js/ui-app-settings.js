@@ -4,6 +4,7 @@ import { APP_VERSION } from './version.js';
 import { state, on } from './store.js';
 import { ALL_CHARS } from './alphabet.js';
 import { toast } from './ui-toast.js';
+import { checkNow } from './updates.js';
 
 const $ = (s) => document.querySelector(s);
 
@@ -37,7 +38,8 @@ export function initAppSettings() {
   on('glyphs', count);
 
   $('#btn-check-update').addEventListener('click', async () => {
-    if (window.AndroidBridge) { toast(t('Updates werden in der Android-App über eine neue APK installiert.')); return; }
+    if (typeof window.AndroidBridge?.installUpdate === 'function') { checkNow(); return; }
+    if (window.AndroidBridge) { toast(t('Bitte einmal die neueste APK installieren.')); return; }
     if (!navigator.onLine) { toast(t('Ohne Internetverbindung kann nicht nach Updates gesucht werden.'), { error: true }); return; }
     const reg = await navigator.serviceWorker?.getRegistration?.().catch(() => null);
     if (!reg) { location.reload(); return; }

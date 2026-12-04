@@ -141,13 +141,14 @@ export class DrawingPad {
     ctx.lineWidth = 1;
     ctx.setLineDash([5, 6]);
     ctx.strokeStyle = guide;
+    const W = S * this.aspect;
     for (const f of [PAD.ascender, PAD.xheight, PAD.descender]) {
-      ctx.beginPath(); ctx.moveTo(0, f * S); ctx.lineTo(S, f * S); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(0, f * S); ctx.lineTo(W, f * S); ctx.stroke();
     }
     ctx.setLineDash([]);
     ctx.lineWidth = 2;
     ctx.strokeStyle = base;
-    ctx.beginPath(); ctx.moveTo(0, PAD.baseline * S); ctx.lineTo(S, PAD.baseline * S); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(0, PAD.baseline * S); ctx.lineTo(W, PAD.baseline * S); ctx.stroke();
 
     // Blasses Vorlage-Zeichen zur Orientierung
     if (this.showGuide && this.guideChar) {
@@ -156,7 +157,7 @@ export class DrawingPad {
       ctx.font = `${((PAD.baseline - PAD.xheight) * S) / 0.5}px Georgia, "Times New Roman", serif`;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'alphabetic';
-      ctx.fillText(this.guideChar, S / 2, PAD.baseline * S);
+      ctx.fillText(this.guideChar, W / 2, PAD.baseline * S);
       ctx.globalAlpha = 1;
     }
 

@@ -12,6 +12,7 @@ import android.net.Uri;
 import android.os.Build;
 import android.os.Environment;
 import android.provider.MediaStore;
+import android.provider.Settings;
 import android.util.Base64;
 import android.webkit.JavascriptInterface;
 import android.widget.Toast;
@@ -20,6 +21,9 @@ import androidx.core.content.FileProvider;
 
 import java.io.File;
 import java.io.FileOutputStream;
+import java.io.InputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
 import java.io.OutputStream;
 
 /**
@@ -90,6 +94,64 @@ public class AndroidBridge {
             }
         }
         return new Saved(savedTo, shareUri);
+    }
+
+    // ------------------------------------------------------------ Updates
+
+    /** Installierte Version (versionName), z. B. „2.8.0“. */
+    @JavascriptInterface
+    public String appVersion() {
+        try {
+            return activity.getPackageManager().getPackageInfo(activity.getPackageName(), 0).versionName;
+        } catch (Exception e) {
+            return "";
+        }
+    }
+
+    /**
+     * Neue APK (GitHub-Release) laden und den Android-Installer öffnen. Beim ersten Mal muss
+     * „Unbekannte Apps installieren“ für diese App erlaubt werden; dann öffnen sich die Einstellungen.
+     */
+    @JavascriptInterface
+    public void installUpdate(String url) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !activity.getPackageManager().canRequestPackageInstalls()) {
+            activity.runOnUiThread(() -> {
+                Toast.makeText(activity, "Bitte „Installation erlauben“ aktivieren und dann erneut auf Installieren tippen.", Toast.LENGTH_LONG).show();
+                activity.startActivity(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + activity.getPackageName())));
+            });
+            return;
+        }
+        activity.runOnUiThread(() -> Toast.makeText(activity, "Update wird geladen …", Toast.LENGTH_SHORT).show());
+        new Thread(() -> {
+            try {
+                if (!url.startsWith("https://github.com/DontDie27/Handschrift/releases/download/")) throw new Exception("Ungültige Adresse");
+                File dir = new File(activity.getCacheDir(), "updates");
+                //noinspection ResultOfMethodCallIgnored
+                dir.mkdirs();
+                File apk = new File(dir, "Handschrift-update.apk");
+                HttpURLConnection con = (HttpURLConnection) new URL(url).openConnection();
+                con.setInstanceFollowRedirects(true);
+                con.setConnectTimeout(15000);
+                con.setReadTimeout(60000);
+                if (con.getResponseCode() != 200) throw new Exception("HTTP " + con.getResponseCode());
+                try (InputStream in = con.getInputStream(); FileOutputStream out = new FileOutputStream(apk)) {
+                    byte[] buf = new byte[65536];
+                    int n;
+                    while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
+                } finally {
+                    con.disconnect();
+                }
+                Uri uri = FileProvider.getUriForFile(activity, activity.getPackageName() + ".files", apk);
+                activity.runOnUiThread(() -> {
+                    Intent i = new Intent(Intent.ACTION_VIEW);
+                    i.setDataAndType(uri, "application/vnd.android.package-archive");
+                    i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
+                    activity.startActivity(i);
+                });
+            } catch (Exception e) {
+                activity.runOnUiThread(() -> Toast.makeText(activity, "Update fehlgeschlagen: " + e.getMessage(), Toast.LENGTH_LONG).show());
+            }
+        }).start();
     }
 
     // ------------------------------------------------------------ Striche in die Zwischenablage

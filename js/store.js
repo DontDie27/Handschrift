@@ -3,7 +3,9 @@
 import { t } from './i18n.js';
 import { DEFAULT_SETTINGS } from './settings.js';
 
-const KEYS = { glyphs: 'hs.glyphs.v1', settings: 'hs.settings.v1', text: 'hs.text.v1', presets: 'hs.presets.v1' };
+const KEYS = { glyphs: 'hs.glyphs.v1', settings: 'hs.settings.v1', text: 'hs.text.v1', presets: 'hs.presets.v1', profiles: 'hs.profiles.v1' };
+/** Speicherort der Buchstaben je Handschrift (Profil „default“ = bisheriger Speicherplatz). */
+const glyphKey = (id) => (id === 'default' ? KEYS.glyphs : `hs.glyphs.${id}`);
 
 function load(key, fallback) {
   try {
@@ -35,9 +37,14 @@ export function emit(event, data) {
   listeners.get(event)?.forEach((fn) => fn(data));
 }
 
+const profiles = load(KEYS.profiles, null) ?? { active: 'default', list: [{ id: 'default', name: '' }] };
+if (!profiles.list.some((p) => p.id === profiles.active)) profiles.active = profiles.list[0].id;
+
 export const state = {
+  /** Mehrere Handschriften: { active, list: [{ id, name }] } (name '' = Standardname) */
+  profiles,
   /** { [zeichen]: Variante[] }  Variante = { adv, strokes: [{ width, points: [[x, y, druck]] }] } */
-  glyphs: load(KEYS.glyphs, {}),
+  glyphs: load(glyphKey(profiles.active), {}),
   settings: { ...DEFAULT_SETTINGS, ...load(KEYS.settings, {}) },
   text: load(KEYS.text, ''),
   /** Eigene Presets: [{ id, label, values }] (nur auf diesem Gerät) */
@@ -46,8 +53,46 @@ export const state = {
 
 // ---- Glyphen ----
 function glyphsChanged() {
-  persist(KEYS.glyphs, state.glyphs);
+  persist(glyphKey(state.profiles.active), state.glyphs);
   emit('glyphs');
+}
+
+// ---- Mehrere Handschriften ----
+function profilesChanged() {
+  persist(KEYS.profiles, state.profiles);
+  emit('profiles');
+}
+export function switchProfile(id) {
+  if (id === state.profiles.active || !state.profiles.list.some((p) => p.id === id)) return;
+  state.profiles.active = id;
+  state.glyphs = load(glyphKey(id), {});
+  profilesChanged();
+  emit('glyphs');
+}
+export function createProfile(name) {
+  const id = `p${Date.now().toString(36)}`;
+  state.profiles.list.push({ id, name });
+  persist(glyphKey(id), {});
+  switchProfile(id);
+  return id;
+}
+export function renameProfile(id, name) {
+  const p = state.profiles.list.find((x) => x.id === id);
+  if (!p) return;
+  p.name = name;
+  profilesChanged();
+}
+export function deleteProfile(id) {
+  if (state.profiles.list.length < 2) return false;
+  state.profiles.list = state.profiles.list.filter((p) => p.id !== id);
+  try { localStorage.removeItem(glyphKey(id)); } catch {}
+  if (state.profiles.active === id) {
+    state.profiles.active = state.profiles.list[0].id;
+    state.glyphs = load(glyphKey(state.profiles.active), {});
+    emit('glyphs');
+  }
+  profilesChanged();
+  return true;
 }
 export function addVariant(ch, variant) {
   (state.glyphs[ch] ||= []).push(variant);

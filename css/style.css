@@ -325,3 +325,19 @@ textarea {
 @media (prefers-reduced-motion: reduce) {
   * { transition: none !important; scroll-behavior: auto !important; }
 }
+
+/* ---------- Mehrere Handschriften / Paare / Wörter ---------- */
+.profile-row { display: flex; gap: .4rem; align-items: center; }
+.profile-select {
+  font: inherit; padding: .4rem .7rem; border-radius: 12px; border: 1px solid var(--line);
+  background: var(--glass-strong); color: var(--text); min-width: 0; flex: 1;
+}
+.profile-select.compact { flex: 0 1 auto; margin-left: auto; font-size: .85rem; max-width: 45%; }
+.icon-btn.small-icon { width: 34px; height: 34px; font-size: 1.05rem; flex: none; }
+.icon-btn.danger { color: var(--danger); }
+.segmented { flex-wrap: wrap; }
+.words-mode .letter-grid { grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); }
+.words-mode .tile { font-size: .95rem; padding: 0 .4rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.words-mode .pad-wrap { width: min(calc(var(--pad-size, 340px) * 2.6), 100%); }
+.words-mode .variant .variant-thumb { width: 150px; }
+#word-form[hidden] { display: none; }

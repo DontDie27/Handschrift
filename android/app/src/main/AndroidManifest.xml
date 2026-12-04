@@ -1,6 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
+    <!-- Updates: neue Version von GitHub laden und den Installer öffnen -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+
     <!-- Nötig, damit die App prüfen kann, ob Samsung Notes installiert ist (Android 11+) -->
     <queries>
         <package android:name="com.samsung.android.app.notes" />

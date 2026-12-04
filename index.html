@@ -55,6 +55,7 @@
           <section id="section-settings" class="card" aria-labelledby="h-settings">
             <div class="card-head">
               <h2 id="h-settings">Aussehen</h2>
+              <select class="profile-select compact" aria-label="Handschrift"></select>
               <button type="button" id="btn-reset-settings" class="btn small">Standard</button>
             </div>
             <div class="presets-box">
@@ -102,15 +103,28 @@
           <span id="progress-text" class="muted small"></span>
         </div>
 
+        <div class="profile-row">
+          <select class="profile-select" aria-label="Handschrift"></select>
+          <button type="button" class="icon-btn small-icon" id="btn-profile-new" title="Neue Handschrift" aria-label="Neue Handschrift">+</button>
+          <button type="button" class="icon-btn small-icon" id="btn-profile-rename" title="Umbenennen" aria-label="Umbenennen">✎</button>
+          <button type="button" class="icon-btn small-icon danger" id="btn-profile-delete" title="Handschrift löschen" aria-label="Handschrift löschen">×</button>
+        </div>
+
         <div id="font-mode" class="segmented" role="group" aria-label="Schriftart">
           <button type="button" data-mode="print">Druckschrift</button>
           <button type="button" data-mode="cursive">Schreibschrift</button>
+          <button type="button" data-mode="pairs">Paare</button>
+          <button type="button" data-mode="words">Wörter</button>
         </div>
 
         <div class="progress" aria-hidden="true"><div id="progress-bar"></div></div>
 
         <div id="group-tabs" class="tabs" role="tablist"></div>
         <div id="form-tabs" class="tabs wrap" role="group" aria-label="Form" hidden></div>
+        <form id="word-form" class="preset-save" hidden>
+          <input type="text" id="word-input" maxlength="24" placeholder="Wort" aria-label="Wort" autocomplete="off" autocapitalize="off" spellcheck="false">
+          <button type="submit" class="btn small primary">Zeichnen</button>
+        </form>
         <div id="letter-grid" class="letter-grid"></div>
 
         <div class="draw-area">
