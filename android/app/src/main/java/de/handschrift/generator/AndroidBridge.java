@@ -124,7 +124,7 @@ public class AndroidBridge {
         activity.runOnUiThread(() -> Toast.makeText(activity, "Update wird geladen …", Toast.LENGTH_SHORT).show());
         new Thread(() -> {
             try {
-                if (!url.startsWith("https://github.com/DontDie27/Handschrift/releases/download/")) throw new Exception("Ungültige Adresse");
+                if (!url.startsWith("https://raw.githubusercontent.com/DontDie27/Handschrift/apk/")) throw new Exception("Ungültige Adresse");
                 File dir = new File(activity.getCacheDir(), "updates");
                 //noinspection ResultOfMethodCallIgnored
                 dir.mkdirs();

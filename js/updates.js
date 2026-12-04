@@ -1,10 +1,11 @@
-// Android-App: neue Version auf GitHub (Releases) finden und auf Wunsch installieren.
-// Jede Veröffentlichung legt ein Release „v<Version>“ mit der Datei Handschrift.apk an.
+// Android-App: neue Version auf GitHub finden und auf Wunsch installieren.
+// Jede Veröffentlichung legt auf dem Zweig „apk“ die Datei Handschrift.apk und update.json
+// ({ version, apk }) ab (scripts/publish-apk.sh); der Zweig enthält immer nur die neueste Version.
 import { t } from './i18n.js';
 import { APP_VERSION } from './version.js';
 import { toast } from './ui-toast.js';
 
-const API = 'https://api.github.com/repos/DontDie27/Handschrift/releases/latest';
+const MANIFEST = 'https://raw.githubusercontent.com/DontDie27/Handschrift/apk/update.json';
 const LAST_CHECK = 'hs.updcheck';
 const INTERVAL = 6 * 3600 * 1000;
 
@@ -17,13 +18,12 @@ export function isNewer(remote, local) {
 
 /** @returns {Promise<{ version, url } | null>} neuere Version oder null */
 export async function findUpdate() {
-  const res = await fetch(API, { headers: { Accept: 'application/vnd.github+json' }, cache: 'no-store' });
+  const res = await fetch(`${MANIFEST}?t=${Date.now()}`, { cache: 'no-store' });
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
-  const rel = await res.json();
-  const apk = rel.assets?.find((a) => a.name.endsWith('.apk'));
+  const info = await res.json();
   const installed = window.AndroidBridge?.appVersion?.() || APP_VERSION;
-  if (!apk || !isNewer(rel.tag_name, installed)) return null;
-  return { version: rel.tag_name.replace(/^v/, ''), url: apk.browser_download_url };
+  if (!info.apk || !isNewer(info.version, installed)) return null;
+  return { version: info.version, url: info.apk };
 }
 
 function offer({ version, url }) {

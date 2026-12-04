@@ -183,10 +183,12 @@ unteren Linie (nur dort; andere Papiere unverändert).
 
 ## Updates der Android-App (`js/updates.js`)
 
-Jede Version wird als GitHub-Release `v<Version>` mit `Handschrift.apk` veröffentlicht. Die App
-prüft beim Start (höchstens alle 6 Stunden) und über „Nach Updates suchen“ die REST-API
-`releases/latest`; ist die Version neuer, erscheint oben „Version X verfügbar · Installieren“.
-Die APK wird geladen (`AndroidBridge.installUpdate`, nur von diesem Repository) und der
+Jede Version wird mit `scripts/publish-apk.sh` auf den Zweig `apk` gelegt (`Handschrift.apk` +
+`update.json` mit `{ version, apk }`; der Zweig enthält immer nur die neueste Version). Die App
+prüft beim Start (höchstens alle 6 Stunden) und über „Nach Updates suchen“
+`raw.githubusercontent.com/DontDie27/Handschrift/apk/update.json`; ist die Version neuer,
+erscheint oben „Version X verfügbar · Installieren“. Die APK wird geladen
+(`AndroidBridge.installUpdate`, nur von diesem Zweig) und der
 Android-Installer geöffnet. Beim ersten Mal fragt Android, ob die App Updates installieren darf.
 
 ## Dateistruktur
