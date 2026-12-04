@@ -84,15 +84,36 @@ const dist = (a, b) => Math.hypot(...a.map((x, i) => x - b[i]));
  * Variante für ein Zeichen wählen. history: zuletzt benutzte Indizes je Zeichen (wird ergänzt).
  * level 0–5 (Einstellung „Varianten mischen“): 0 = immer die erste Variante.
  */
+/** Ausreißer (z. B. versehentlich „dd“ oder viel zu groß gezeichnet): Indizes, die man meiden sollte. */
+const outlierCache = new WeakMap();
+export function outliers(vars) {
+  let o = outlierCache.get(vars);
+  if (o && o.n === vars.length) return o.set;
+  const set = new Set();
+  if (vars.length >= 4) {
+    const med = (a) => { const v = [...a].sort((x, y) => x - y); return v[Math.floor(v.length / 2)]; };
+    const f = vars.map(features);
+    const mw = med(f.map((x) => x[0])), mh = med(f.map((x) => x[1]));
+    f.forEach((x, i) => { if (x[0] > mw * 1.6 || x[0] < mw * 0.55 || x[1] > mh * 1.45 || x[1] < mh * 0.6) set.add(i); });
+    if (vars.length - set.size < 2) set.clear();
+  }
+  outlierCache.set(vars, { n: vars.length, set });
+  return set;
+}
+
 export function chooseVariant(vars, history, level, rnd) {
   const n = vars.length;
-  if (n === 1 || !(level > 0)) return 0;
+  if (n === 1) return 0;
+  const bad = outliers(vars);
+  if (!(level > 0)) { for (let i = 0; i < n; i++) if (!bad.has(i)) return i; return 0; }
   // Sperrfenster: bei voller Mischung alle anderen Varianten erst einmal benutzen (Rotation),
   // erst danach darf eine Variante wiederkommen. Bei wenig Mischung kürzer.
-  const win = Math.max(1, Math.min(n - 1, Math.round((n - 1) * Math.min(1, level / 4))));
+  const good = n - bad.size;
+  const win = Math.max(1, Math.min(good - 1, Math.round((good - 1) * Math.min(1, level / 4))));
   const recent = history.slice(-win);
   let cand = [];
-  for (let i = 0; i < n; i++) if (!recent.includes(i)) cand.push(i);
+  for (let i = 0; i < n; i++) if (!recent.includes(i) && !bad.has(i)) cand.push(i);
+  if (!cand.length) for (let i = 0; i < n; i++) if (!bad.has(i)) cand.push(i);
   const last = history[history.length - 1];
   if (last != null && last < n && cand.length > 3) {
     const fl = features(vars[last]);
@@ -107,3 +128,39 @@ export function chooseVariant(vars, history, level, rnd) {
 
 /** Typische Silben, die in Druckschrift oft verbunden geschrieben werden. */
 export const PRINT_JOIN_PAIRS = new Set(['ch', 'ck', 'sc', 'ei', 'ie', 'er', 'en', 'el', 'em', 'in', 'un', 'an', 'll', 'tt', 'nn', 'mm', 'te', 'de', 'ne', 're', 'he', 'ge', 'be', 'le', 'ng', 'nd', 'st', 'it', 'ht', 'au', 'eu']);
+
+/**
+ * Echte Kollisionsprüfung an den fertig platzierten Strichen (mm): Wie weit muss der nächste
+ * Buchstabe nach rechts (positiv) bzw. darf er nach links (negativ), damit die Tinte überall genau
+ * den Zielabstand hat? Im Buchstabenkörper (bodyTop…bodyBot) gilt gapBody, sonst gapOuter.
+ * null = keine gemeinsame Höhe (z. B. Punkt neben Buchstabe).
+ */
+export function collisionShift(prevStrokes, nextStrokes, bandH, gapBody, gapOuter, bodyTop, bodyBot) {
+  const prevR = new Map(), nextL = new Map();
+  const add = (strokes, map, right) => {
+    for (const st of strokes) {
+      const r = st.width / 2;
+      for (const [x, y] of st.points) {
+        const b0 = Math.floor((y - r) / bandH), b1 = Math.floor((y + r) / bandH);
+        const v = right ? x + r : x - r;
+        for (let b = b0; b <= b1; b++) {
+          const cur = map.get(b);
+          if (cur === undefined || (right ? v > cur : v < cur)) map.set(b, v);
+        }
+      }
+    }
+  };
+  add(prevStrokes, prevR, true);
+  add(nextStrokes, nextL, false);
+  let need = -Infinity;
+  for (const [b, r] of prevR) {
+    const yc = (b + 0.5) * bandH;
+    const body = yc > bodyTop && yc < bodyBot;
+    for (let d = -1; d <= 1; d++) {
+      const l = nextL.get(b + d);
+      if (l === undefined) continue;
+      need = Math.max(need, r - l + (body ? gapBody : gapOuter) * (d ? 0.7 : 1));
+    }
+  }
+  return need === -Infinity ? null : need;
+}

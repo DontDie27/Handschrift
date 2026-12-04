@@ -40,6 +40,7 @@ const EN = {
   'Als Bilder (PNG)': 'As images (PNG)',
   'PNG … {p} %': 'PNG … {p} %',
   'Nur Samsung-Notes-Datei': 'Samsung Notes file only',
+  'Weicht stark ab und wird beim Schreiben nicht benutzt': 'Differs strongly and is not used when writing',
   'Druckschrift verbinden': 'Join print letters',
   'Silben': 'syllables',
   'viel': 'a lot',

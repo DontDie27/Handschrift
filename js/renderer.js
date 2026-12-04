@@ -9,7 +9,7 @@ import { measureHandwriting, normalizeGlyph } from './naturalize.js';
 import { isCursiveChar, formFor, key as cursiveKey, CLUSTERS, wordKey, isWordKey, pairKey } from './cursive.js';
 import { prepareVariant, fallbackGlyph, typicalPenWidth } from './glyph-prep.js';
 import { exitType, entryType, liftsAfter, gapFactor, ovalEntry, ligature } from './ligature.js';
-import { inkProfile, kernOffset, chooseVariant, PRINT_JOIN_PAIRS } from './spacing.js';
+import { inkProfile, kernOffset, chooseVariant, collisionShift, PRINT_JOIN_PAIRS } from './spacing.js';
 
 /** Ersatzzeichen aus der Systemschrift (Schlüssel „__fb:<Zeichen>“), vom Layout befüllt. */
 const synthGlyphs = new Map();
@@ -296,19 +296,24 @@ export function layoutDocument(text, glyphs, s) {
   function startWord() {
     prevInWord = null;
     wDy = 0;
-    wShear = n() * 0.03 * (0.5 + mess * 0.25);
-    wScale = 1 + n() * 0.025 * (0.5 + mess * 0.25);
+    wShear = n() * Math.min(0.035, 0.03 * (0.5 + mess * 0.25));
+    wScale = 1 + n() * Math.min(0.04, 0.025 * (0.5 + mess * 0.25));
   }
   function place(g) {
-    const scale = (1 + n() * mess * 0.025) * wScale;
+    // Zufallswerte je Buchstabe gedeckelt: höchstens ±4 % Größe, ±1,5° Drehung
+    const scale = (1 + n() * Math.min(mess * 0.01, 0.04)) * wScale;
     const join = g.joinPrev && !atLineStart;
     const close = (join || g.lift) && !atLineStart;
     const kern = !close && !atLineStart && prevInWord ? kernAfter(prevInWord, prevInWord.x, prevInWord.em * prevInWord.scale, g, em * scale) : null;
     const gx = close ? lastExit + joinGap * g.gapF * (1 + n() * shapeJ * 0.25) - g.joinX * em * scale
       : (kern ?? x) + n() * mess * 0.08;
-    wDy = wDy * 0.65 + n() * em * 0.012 * (0.6 + mess * 0.3);
+    // Grundlinie: sanfte, gedeckelte Kurve statt harter Einzelsprünge
+    wDy = Math.max(-0.035 * em, Math.min(0.035 * em, wDy * 0.7 + n() * em * 0.008 * (0.6 + mess * 0.2)));
     const item = {
       ...g,
+      // Einheitliche Stiftbreite: Varianten, die mit dickerem/dünnerem Stift gezeichnet wurden,
+      // werden zu 85 % an die typische Breite angeglichen (echte Schrift = ein Stift)
+      penW,
       // Tintendichte je Buchstabe leicht unterschiedlich (0 = volle Farbe)
       tint: Math.max(0, 0.04 + n() * 0.09 * Math.min(1, (s.inkFlow ?? 3) / 3)),
       joinPrev: join,
@@ -318,16 +323,31 @@ export function layoutDocument(text, glyphs, s) {
       scale,
       shear: (g.shear ?? 0) + wShear,
       x: gx,
-      y: y + (x - lineStartX) * slope + n() * mess * 0.12 + wDy
+      y: y + (x - lineStartX) * slope + n() * em * Math.min(0.004 * mess, 0.012) + wDy
         + (Math.sin(((x - lineStartX) / wavePeriod) * Math.PI * 2 + wavePhase) * 0.7
           + Math.sin(((x - lineStartX) / wavePeriod2) * Math.PI * 2 + wavePhase2) * 0.3) * wave * Math.max(0.12, em * 0.012),
-      rot: n() * mess * 0.02,
+      rot: n() * Math.min(mess * 0.006, 0.026),
     };
+    // Echte Kollisionsprüfung an den fertigen Strichen: Abstand zum vorigen Buchstaben auf den
+    // Zielwert bringen – zu eng wird auseinandergeschoben, zu weit (Lücke im Wort) zusammengezogen
+    let mm = null;
+    if (!close && !atLineStart && prevInWord?.pv && g.pv && g.type === 'glyph' && prevInWord.type === 'glyph') {
+      prevInWord.mm ||= itemStrokes(prevInWord, prevInWord.pv, 1);
+      mm = itemStrokes(item, g.pv, 1);
+      const vary = 1 + n() * 0.3 * Math.min(1, (mess + shapeJ) / 4);
+      const es = em * scale;
+      const need = collisionShift(prevInWord.mm, mm, es * 0.03, gapBody * vary, gapOuter * vary, item.y - 0.27 * es, item.y + 0.03 * es);
+      if (need != null) {
+        const shift = Math.max(-0.22 * es, Math.min(0.5 * es, need));
+        item.x += shift;
+        for (const st of mm) for (const p of st.points) p[0] += shift;
+      }
+    }
     delete item.pv; delete item.prof;
     page.items.push(item);
-    prevInWord = { ...item, pv: g.pv, prof: g.prof };
-    if (g.cursive) lastExit = gx + g.exitX * em * scale;
-    x = gx + g.adv * em * scale + s.letterSpacing + n() * shapeJ * 0.08;
+    prevInWord = { ...item, pv: g.pv, prof: g.prof, mm };
+    if (g.cursive) lastExit = item.x + g.exitX * em * scale;
+    x = item.x + g.adv * em * scale + s.letterSpacing + n() * shapeJ * 0.08;
     atLineStart = false;
   }
 
@@ -447,7 +467,7 @@ export function itemStrokes(it, variant, k) {
       pts = pts.slice(a, pts.length - b);
     }
     return {
-    width: st.width * em * it.scale * ns,
+    width: (it.penW ? it.penW * 0.85 + st.width * 0.15 : st.width) * em * it.scale,
     tint: it.tint,
     points: pts.map(([x0, y0, p]) => {
       // organische Verformung (stetig, daher bleiben Verbindungen glatt)

@@ -209,7 +209,15 @@ Android-Installer geöffnet. Beim ersten Mal fragt Android, ob die App Updates i
   schwankt leicht.
 - **Lernen aus eigenen Wörtern:** Größe angleichen, dann Breite vergleichen. Schreibst du im Wort
   enger, werden die Einzelbuchstaben etwas schmaler (nicht die Abstände kleiner).
-- **Grundlinie:** zwei überlagerte, niederfrequente Wellen je Zeile + Zufallsweg im Wort.
+- **Echte Kollisionsprüfung** (`collisionShift`): nach dem Platzieren werden die fertigen Striche
+  beider Buchstaben (mit Versatz, Drehung, Verformung) in feinen Höhenbändern verglichen und der
+  Abstand auf den Zielwert gebracht – zu eng wird auseinandergeschoben, Lücken im Wort werden
+  geschlossen (höchstens 0,22 em).
+- **Grundlinie:** zwei überlagerte, niederfrequente Wellen je Zeile + gedeckelter Zufallsweg im
+  Wort (±0,035 em). Zufall je Buchstabe gedeckelt: ±4 % Größe, ±1,5° Drehung.
+- **Einheitliche Stiftbreite:** Strichbreiten werden zu 85 % an die typische Breite angeglichen.
+- **Ausreißer** (viel zu breit/hoch gegenüber den anderen Varianten) werden nicht benutzt und in
+  „Meine Schrift“ mit ⚠ markiert.
 - **Tintendichte:** jeder Buchstabe leicht unterschiedlich kräftig (auch in Samsung Notes und
   Notability, als Farbton je Strich).
 - **Endungen** -en, -er, -ie, -el, -em etwas flacher und breiter.

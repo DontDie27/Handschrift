@@ -367,3 +367,7 @@ html::-webkit-scrollbar, body::-webkit-scrollbar, .tabs::-webkit-scrollbar { dis
 .draw-area[data-align="center"] .pad-side { width: min(640px, 100%); flex: none; }
 .draw-area[data-align="right"] { flex-direction: row-reverse; }
 .draw-area[data-align="left"] { justify-content: flex-start; }
+
+/* Auffällige Variante (Ausreißer): wird beim Schreiben übersprungen */
+.variant.suspect .variant-thumb { border: 2px dashed var(--danger); opacity: .75; }
+.variant.suspect::after { content: '⚠'; position: absolute; left: -6px; top: -8px; font-size: 14px; }

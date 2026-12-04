@@ -11,6 +11,7 @@ import {
   CLUSTERS, WORD_ASPECT, WORD_SUGGESTIONS, wordKey, isWordKey, PRINT_PAIR_ASPECT, pairKey,
 } from './cursive.js';
 import { toast } from './ui-toast.js';
+import { outliers } from './spacing.js';
 
 const $ = (s) => document.querySelector(s);
 const store = {
@@ -280,11 +281,13 @@ function renderGrid() {
 function renderVariants() {
   const vars = state.glyphs[slot()] ?? [];
   const wrap = $('#variants');
-  $('#variants-title').textContent = t('Varianten ({n})', { n: vars.length });
+  const bad = outliers(vars);
+  $('#variants-title').textContent = t('Varianten ({n})', { n: vars.length }) + (bad.size ? ` · ⚠ ${bad.size}` : '');
   wrap.replaceChildren(
     ...vars.map((v, i) => {
       const item = document.createElement('div');
-      item.className = 'variant' + (i === editingIndex ? ' editing' : '') + (wide() ? ' wide' : '');
+      item.className = 'variant' + (i === editingIndex ? ' editing' : '') + (wide() ? ' wide' : '') + (bad.has(i) ? ' suspect' : '');
+      if (bad.has(i)) item.title = t('Weicht stark ab und wird beim Schreiben nicht benutzt');
       const edit = document.createElement('button');
       edit.type = 'button';
       edit.className = 'variant-thumb';
