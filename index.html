@@ -2,7 +2,7 @@
 <html lang="de">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
   <title>Handschrift-Generator</title>
   <meta name="description" content="Buchstaben einmal zeichnen, Text eingeben und als Handschrift-PDF herunterladen.">
   <link rel="manifest" href="manifest.webmanifest">
@@ -152,6 +152,14 @@
             </div>
             <details id="pad-options" class="pad-options">
               <summary>Stift &amp; Kasten</summary>
+              <div class="field">
+                <span class="field-label">Position</span>
+                <div id="pad-align" class="segmented" role="group" aria-label="Position">
+                  <button type="button" data-align="left">Links</button>
+                  <button type="button" data-align="center">Mitte</button>
+                  <button type="button" data-align="right">Rechts</button>
+                </div>
+              </div>
               <div class="field field-range">
                 <label for="brush"><span>Stiftbreite</span><output id="brush-value"></output></label>
                 <input type="range" id="brush" min="3" max="24" step="1">

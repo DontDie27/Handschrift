@@ -19,6 +19,7 @@ const store = {
 };
 const BRUSH_KEY = 'hs.brush.v1';
 const PAD_SIZE_KEY = 'hs.padsize.v1';
+const PAD_ALIGN_KEY = 'hs.padalign';
 const MODE_KEY = 'hs.fontmode';
 
 const MODES = ['print', 'cursive', 'pairs', 'words'];
@@ -115,6 +116,20 @@ export function initLetters() {
     applySize(sizeInput.value);
     store.set(PAD_SIZE_KEY, sizeInput.value);
   });
+
+  // Position des Zeichenkastens: links, Mitte (Standard) oder rechts
+  const applyAlign = (a) => {
+    $('.draw-area').dataset.align = a;
+    for (const b of document.querySelectorAll('#pad-align [data-align]')) {
+      b.classList.toggle('active', b.dataset.align === a);
+      b.setAttribute('aria-pressed', b.dataset.align === a);
+    }
+    pad.render?.();
+  };
+  applyAlign(['left', 'center', 'right'].includes(store.get(PAD_ALIGN_KEY, 'center')) ? store.get(PAD_ALIGN_KEY, 'center') : 'center');
+  for (const b of document.querySelectorAll('#pad-align [data-align]')) {
+    b.addEventListener('click', () => { store.set(PAD_ALIGN_KEY, b.dataset.align); applyAlign(b.dataset.align); });
+  }
 
   document.addEventListener('keydown', onKey);
   on('glyphs', () => { editingIndex = null; renderTabs(); renderGrid(); renderForms(); renderVariants(); renderProgress(); updateButtons(); });

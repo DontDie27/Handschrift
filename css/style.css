@@ -353,3 +353,17 @@ textarea {
 .pad-options > summary::after { content: '▾'; transition: transform .15s; }
 .pad-options[open] > summary::after { transform: rotate(180deg); }
 .pad-options[open] .field { margin-top: .5rem; }
+
+/* Kein Zoomen (Doppeltippen/Pinch), keine Scroll-Leisten */
+html { touch-action: manipulation; scrollbar-width: none; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+html::-webkit-scrollbar, body::-webkit-scrollbar, .tabs::-webkit-scrollbar { display: none; width: 0; height: 0; }
+.tabs { scrollbar-width: none; }
+/* iOS zoomt bei Eingabefeldern unter 16 px automatisch hinein */
+@media (pointer: coarse) { input, select, textarea { font-size: 16px !important; } }
+
+/* Position des Zeichenkastens */
+.field-label { font-size: .9rem; }
+.draw-area[data-align="center"] { flex-direction: column; align-items: center; }
+.draw-area[data-align="center"] .pad-side { width: min(640px, 100%); flex: none; }
+.draw-area[data-align="right"] { flex-direction: row-reverse; }
+.draw-area[data-align="left"] { justify-content: flex-start; }

@@ -241,6 +241,9 @@ on('glyphs', () => scheduleRender());
 on('settings', () => scheduleRender(40));
 on('text', () => scheduleRender());
 
+// Kein Zoomen per Pinch (iOS Safari ignoriert user-scalable=no)
+for (const ev of ['gesturestart', 'gesturechange']) document.addEventListener(ev, (e) => e.preventDefault(), { passive: false });
+
 translateDom();
 initNav();
 initLetters();
