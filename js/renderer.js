@@ -169,7 +169,10 @@ export function layoutDocument(text, glyphs, s) {
     const xs = (1 + n() * shapeJ * 0.03) * (v.cursive || isWordKey(ch) ? 1 : squeeze);
     const shear = n() * shapeJ * (v.cursive ? 0.015 : 0.035); // Neigung leicht variieren
     const ys = 1 + n() * shapeJ * 0.02; // Höhe leicht variieren
-    const g = { type: 'glyph', char: ch, variant: idx, adv: v.adv * ns * xs, ns, dy, xs, shear, ys, wob: wobble(), pv: v };
+    const wob = wobble();
+    // Wenige Varianten (< 4): jedes Vorkommen etwas stärker verformen, wirkt wie zusätzliche Varianten
+    if (vars.length < 4) { wob.a *= 1.35; wob.a2 *= 1.5; }
+    const g = { type: 'glyph', char: ch, variant: idx, adv: v.adv * ns * xs, ns, dy, xs, shear, ys, wob, pv: v };
     if (v.entry && v.exit) {
       g.cursive = true;
       g.entryX = v.entry.pt[0] * ns * xs;
@@ -293,9 +296,12 @@ export function layoutDocument(text, glyphs, s) {
   }
   // Schreibbewegung innerhalb eines Worts: Grundlinie wandert, Neigung und Größe je Wort leicht anders
   let prevInWord = null, wDy = 0, wShear = 0, wScale = 1;
+  let wTrack = 1;
   function startWord() {
     prevInWord = null;
     wDy = 0;
+    // Buchstabenrhythmus je Wort ±12 % (mal enger, mal lockerer geschrieben)
+    wTrack = 1 + n() * 0.12;
     wShear = n() * Math.min(0.035, 0.03 * (0.5 + mess * 0.25));
     wScale = 1 + n() * Math.min(0.04, 0.025 * (0.5 + mess * 0.25));
   }
@@ -323,7 +329,7 @@ export function layoutDocument(text, glyphs, s) {
       scale,
       shear: (g.shear ?? 0) + wShear,
       x: gx,
-      y: y + (x - lineStartX) * slope + n() * em * Math.min(0.004 * mess, 0.012) + wDy
+      y: y + (x - lineStartX) * slope + n() * em * Math.min(0.005 * mess, 0.016) + wDy
         + (Math.sin(((x - lineStartX) / wavePeriod) * Math.PI * 2 + wavePhase) * 0.7
           + Math.sin(((x - lineStartX) / wavePeriod2) * Math.PI * 2 + wavePhase2) * 0.3) * wave * Math.max(0.12, em * 0.012),
       rot: n() * Math.min(mess * 0.006, 0.026),
@@ -334,7 +340,7 @@ export function layoutDocument(text, glyphs, s) {
     if (!close && !atLineStart && prevInWord?.pv && g.pv && g.type === 'glyph' && prevInWord.type === 'glyph') {
       prevInWord.mm ||= itemStrokes(prevInWord, prevInWord.pv, 1);
       mm = itemStrokes(item, g.pv, 1);
-      const vary = 1 + n() * 0.3 * Math.min(1, (mess + shapeJ) / 4);
+      const vary = (1 + n() * 0.3 * Math.min(1, (mess + shapeJ) / 4)) * wTrack;
       const es = em * scale;
       const need = collisionShift(prevInWord.mm, mm, es * 0.03, gapBody * vary, gapOuter * vary, item.y - 0.27 * es, item.y + 0.03 * es);
       if (need != null) {
@@ -385,7 +391,8 @@ export function layoutDocument(text, glyphs, s) {
         slip = wordItems(core.slice(0, k));
       }
       const w = width(items) + (slip ? width(slip) + s.wordSpacing : 0);
-      const gap = atLineStart ? 0 : pendingSpace + s.wordSpacing;
+      // Wortabstand ±12 % gestreut (kein starrer Satzrhythmus)
+      const gap = atLineStart ? 0 : (pendingSpace + s.wordSpacing) * (1 + n() * 0.12);
       if (!atLineStart && x + gap + w > maxX) newLine();
       else x += gap;
       pendingSpace = 0;
@@ -576,6 +583,25 @@ function shapeStroke(st, flow) {
       let sum = 0, n = 0;
       for (let j = Math.max(0, i - 3); j <= Math.min(raw.length - 1, i + 3); j++) { sum += raw[j]; n++; }
       return [p[0], p[1], (p[2] ?? 0.5) * (1 - amt) + (sum / n) * amt];
+    });
+    // Strichenden auslaufen lassen, an Ecken/Richtungswechseln etwas mehr Druck,
+    // dazu je Strich ein leicht anderer Grunddruck (aus der Lage abgeleitet, also stabil)
+    const N = pts.length;
+    const seed = Math.abs(Math.sin(pts[0][0] * 12.9898 + pts[0][1] * 78.233) * 43758.5453) % 1;
+    const base = (seed - 0.5) * 0.12 * amt;
+    const ramp = Math.max(2, Math.min(6, Math.round(N * 0.12)));
+    pts = pts.map((p, i) => {
+      let q = p[2] + base;
+      const fromEnd = Math.min(i, N - 1 - i);
+      if (fromEnd < ramp) q *= 1 - 0.28 * amt * (1 - fromEnd / ramp);
+      if (i > 1 && i < N - 2) {
+        const a = pts[i - 2], b = p, c = pts[i + 2];
+        const v1 = [b[0] - a[0], b[1] - a[1]], v2 = [c[0] - b[0], c[1] - b[1]];
+        const l = (Math.hypot(...v1) * Math.hypot(...v2)) || 1;
+        const turn = 1 - (v1[0] * v2[0] + v1[1] * v2[1]) / l; // 0 = gerade, 2 = Umkehr
+        q += Math.min(0.12, turn * 0.08) * amt;
+      }
+      return [p[0], p[1], Math.max(0, Math.min(1, q))];
     });
   }
   return { ...st, points: pts };
