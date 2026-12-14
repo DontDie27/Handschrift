@@ -38,6 +38,7 @@ export const INK_SWATCHES = [
 export const SETTINGS_SCHEMA = [
   { group: 'Schrift', key: 'script', label: 'Schriftart', type: 'select', options: { print: 'Druckschrift', cursive: 'Schreibschrift' } },
   { group: 'Schrift', key: 'inkColor', label: 'Schriftfarbe', type: 'color', swatches: INK_SWATCHES },
+  { group: 'Schrift', key: 'penScale', label: 'Stiftdicke', type: 'range', min: 0.15, max: 1.5, step: 0.05, format: percent },
   { group: 'Schrift', key: 'letterSize', label: 'Schriftgröße', type: 'range', min: 6, max: 24, step: 0.5, unit: 'mm' },
   { group: 'Schrift', key: 'letterSpacing', label: 'Buchstabenabstand', type: 'range', min: -2, max: 3, step: 0.1, unit: 'mm' },
   { group: 'Schrift', key: 'wordSpacing', label: 'Wortabstand', type: 'range', min: 0.5, max: 8, step: 0.1, unit: 'mm' },
@@ -119,6 +120,7 @@ export const DEFAULT_SETTINGS = {
   inkFlow: 3,
   mistakes: 0,
   printJoin: 1,
+  penScale: 1,
   inkColor: '#1b2f8a',
   ...PRESETS[0].values,
   marginLeft: 20,

@@ -129,7 +129,8 @@ export function layoutDocument(text, glyphs, s) {
     marginDrift = Math.max(-1, Math.min(1, marginDrift * 0.7 + n() * 0.5));
     lineStartX = s.marginLeft + marginDrift * s.marginJitter;
     x = lineStartX;
-    slope = n() * s.lineDrift * 0.006;
+    // Zeile driftet leicht schräg: Betrag ~ lineDrift × (0,1°…0,3°), Richtung zufällig
+    slope = (rnd() < 0.5 ? -1 : 1) * s.lineDrift * 0.0017 * (1 + rnd() * 2);
     wavePhase = rnd() * Math.PI * 2;
     wavePeriod = 60 + rnd() * 70; // mm
     wavePhase2 = rnd() * Math.PI * 2;
@@ -147,7 +148,7 @@ export function layoutDocument(text, glyphs, s) {
     a2: shapeJ * 0.004 * (0.5 + rnd()), f2: 3 + rnd() * 3, p3: rnd() * 6.3, p4: rnd() * 6.3,
     ts: rnd(), te: rnd(),
   });
-  function pick(ch) {
+  function pick(ch, opts = {}) {
     const vars = glyphs[ch];
     if (!vars?.length) {
       missing.add(ch);
@@ -162,7 +163,7 @@ export function layoutDocument(text, glyphs, s) {
       return { type: 'fallback', char: ch, adv: fallbackAdvance(ch) };
     }
     // Zuletzt benutzte Varianten sperren, unähnliche bevorzugen
-    const idx = chooseVariant(vars, (lastVariant[ch] ||= []), s.variation, rnd);
+    const idx = chooseVariant(vars, (lastVariant[ch] ||= []), s.variation, rnd, !!opts.double);
     const v = prepareVariant(vars[idx], ch);
     const { ns, dy } = normalizeGlyph(ch, idx, metrics, strength);
     // Breite leicht variieren; Einzelbuchstaben (nicht ganze Wörter) im Fluss etwas schmaler
@@ -173,6 +174,14 @@ export function layoutDocument(text, glyphs, s) {
     // Wenige Varianten (< 4): jedes Vorkommen etwas stärker verformen, wirkt wie zusätzliche Varianten
     if (vars.length < 4) { wob.a *= 1.35; wob.a2 *= 1.5; }
     const g = { type: 'glyph', char: ch, variant: idx, adv: v.adv * ns * xs, ns, dy, xs, shear, ys, wob, pv: v };
+    if (opts.double) {
+      // Zweiter von zwei gleichen Buchstaben („nn“, „ee“): zusätzlich sichtbar anders geformt
+      const sg = rnd() < 0.5 ? -1 : 1;
+      g.ys *= 0.93 + rnd() * 0.04; g.xs *= 1.04 + rnd() * 0.04; g.adv *= 1.04;
+      g.shear += sg * (0.035 + rnd() * 0.02);
+      g.dRot = -sg * 0.02;
+      g.wob.a *= 1.4; g.wob.a2 *= 1.6; g.wob.ts = (g.wob.ts + 0.5) % 1; g.wob.te = (g.wob.te + 0.5) % 1;
+    }
     if (v.entry && v.exit) {
       g.cursive = true;
       g.entryX = v.entry.pt[0] * ns * xs;
@@ -198,15 +207,15 @@ export function layoutDocument(text, glyphs, s) {
     }
     return out;
   }
-  function pickInWord(ch, prevCh) {
+  function pickInWord(ch, prevCh, opts) {
     if (cursiveOn && isCursiveChar(ch)) {
       const form = formFor(ch, prevCh);
       for (const f of form === 'n' ? ['n'] : [form, 'n']) {
         const k = cursiveKey(ch, f);
-        if (glyphs[k]?.length) { const g = pick(k); g.shown = ch; return g; }
+        if (glyphs[k]?.length) { const g = pick(k, opts); g.shown = ch; return g; }
       }
     }
-    return pick(ch);
+    return pick(ch, opts);
   }
   function wordItems(word) {
     // Ganzes Wort selbst gezeichnet? Dann 1:1 übernehmen (Satzzeichen am Rand einzeln)
@@ -223,7 +232,7 @@ export function layoutDocument(text, glyphs, s) {
     const units = splitUnits(Array.from(word));
     const items = units.map((u, i) => {
       if (u.length > 1) { const g = pick(unitKey(u)); g.shown = u; return g; }
-      return pickInWord(u, units[i - 1]?.slice(-1));
+      return pickInWord(u, units[i - 1]?.slice(-1), { double: u === units[i - 1] });
     });
     // Druckschrift: typische Endungen (-en, -er, -ie, -el, -em) flacher und verschliffener
     const last = items[items.length - 1];
@@ -301,7 +310,7 @@ export function layoutDocument(text, glyphs, s) {
     prevInWord = null;
     wDy = 0;
     // Buchstabenrhythmus je Wort ±12 % (mal enger, mal lockerer geschrieben)
-    wTrack = 1 + n() * 0.12;
+    wTrack = 1 + n() * 0.2;
     wShear = n() * Math.min(0.035, 0.03 * (0.5 + mess * 0.25));
     wScale = 1 + n() * Math.min(0.04, 0.025 * (0.5 + mess * 0.25));
   }
@@ -319,7 +328,7 @@ export function layoutDocument(text, glyphs, s) {
       ...g,
       // Einheitliche Stiftbreite: Varianten, die mit dickerem/dünnerem Stift gezeichnet wurden,
       // werden zu 85 % an die typische Breite angeglichen (echte Schrift = ein Stift)
-      penW,
+      penW: penW * (s.penScale ?? 1),
       // Tintendichte je Buchstabe leicht unterschiedlich (0 = volle Farbe)
       tint: Math.max(0, 0.04 + n() * 0.09 * Math.min(1, (s.inkFlow ?? 3) / 3)),
       joinPrev: join,
@@ -329,10 +338,10 @@ export function layoutDocument(text, glyphs, s) {
       scale,
       shear: (g.shear ?? 0) + wShear,
       x: gx,
-      y: y + (x - lineStartX) * slope + n() * em * Math.min(0.005 * mess, 0.016) + wDy
+      y: y + (x - lineStartX) * slope + n() * em * Math.min(0.006 * mess, 0.025) + wDy
         + (Math.sin(((x - lineStartX) / wavePeriod) * Math.PI * 2 + wavePhase) * 0.7
           + Math.sin(((x - lineStartX) / wavePeriod2) * Math.PI * 2 + wavePhase2) * 0.3) * wave * Math.max(0.12, em * 0.012),
-      rot: n() * Math.min(mess * 0.006, 0.026),
+      rot: n() * Math.min(mess * 0.01, 0.045) + (g.dRot ?? 0),
     };
     // Echte Kollisionsprüfung an den fertigen Strichen: Abstand zum vorigen Buchstaben auf den
     // Zielwert bringen – zu eng wird auseinandergeschoben, zu weit (Lücke im Wort) zusammengezogen
@@ -342,7 +351,14 @@ export function layoutDocument(text, glyphs, s) {
       mm = itemStrokes(item, g.pv, 1);
       const vary = (1 + n() * 0.3 * Math.min(1, (mess + shapeJ) / 4)) * wTrack;
       const es = em * scale;
-      const need = collisionShift(prevInWord.mm, mm, es * 0.03, gapBody * vary, gapOuter * vary, item.y - 0.27 * es, item.y + 0.03 * es);
+      // Satzzeichen nie unter/in den vorigen Buchstaben schieben: überall voller Abstand
+      const punct = /^[.,;:!?…]$/.test(g.char);
+      let need = collisionShift(prevInWord.mm, mm, es * 0.03, gapBody * vary, (punct ? gapBody * 1.3 : gapOuter) * vary, item.y - 0.27 * es, item.y + 0.03 * es);
+      if (punct) {
+        // Satzzeichen komplett rechts vom vorigen Buchstaben (nicht unter dessen Bogen)
+        const ext = (sts, f) => f(...sts.flatMap((st) => st.points.map((pt) => pt[0] + (f === Math.max ? 1 : -1) * st.width / 2)));
+        need = Math.max(need ?? -Infinity, ext(prevInWord.mm, Math.max) - ext(mm, Math.min) + gapBody * 0.6);
+      }
       if (need != null) {
         const shift = Math.max(-0.22 * es, Math.min(0.5 * es, need));
         item.x += shift;
@@ -392,7 +408,7 @@ export function layoutDocument(text, glyphs, s) {
       }
       const w = width(items) + (slip ? width(slip) + s.wordSpacing : 0);
       // Wortabstand ±12 % gestreut (kein starrer Satzrhythmus)
-      const gap = atLineStart ? 0 : (pendingSpace + s.wordSpacing) * (1 + n() * 0.12);
+      const gap = atLineStart ? 0 : (pendingSpace + s.wordSpacing) * (1 + n() * 0.3);
       if (!atLineStart && x + gap + w > maxX) newLine();
       else x += gap;
       pendingSpace = 0;
@@ -593,7 +609,7 @@ function shapeStroke(st, flow) {
     pts = pts.map((p, i) => {
       let q = p[2] + base;
       const fromEnd = Math.min(i, N - 1 - i);
-      if (fromEnd < ramp) q *= 1 - 0.28 * amt * (1 - fromEnd / ramp);
+      if (fromEnd < ramp) q *= 1 - 0.4 * amt * (1 - fromEnd / ramp);
       if (i > 1 && i < N - 2) {
         const a = pts[i - 2], b = p, c = pts[i + 2];
         const v1 = [b[0] - a[0], b[1] - a[1]], v2 = [c[0] - b[0], c[1] - b[1]];

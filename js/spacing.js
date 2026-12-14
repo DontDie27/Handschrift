@@ -101,11 +101,11 @@ export function outliers(vars) {
   return set;
 }
 
-export function chooseVariant(vars, history, level, rnd) {
+export function chooseVariant(vars, history, level, rnd, strong = false) {
   const n = vars.length;
   if (n === 1) return 0;
   const bad = outliers(vars);
-  if (!(level > 0)) { for (let i = 0; i < n; i++) if (!bad.has(i)) return i; return 0; }
+  if (!(level > 0) && !strong) { for (let i = 0; i < n; i++) if (!bad.has(i)) return i; return 0; }
   // Sperrfenster: bei voller Mischung alle anderen Varianten erst einmal benutzen (Rotation),
   // erst danach darf eine Variante wiederkommen. Bei wenig Mischung kürzer.
   const good = n - bad.size;
@@ -115,10 +115,11 @@ export function chooseVariant(vars, history, level, rnd) {
   for (let i = 0; i < n; i++) if (!recent.includes(i) && !bad.has(i)) cand.push(i);
   if (!cand.length) for (let i = 0; i < n; i++) if (!bad.has(i)) cand.push(i);
   const last = history[history.length - 1];
-  if (last != null && last < n && cand.length > 3) {
+  if (last != null && last < n && (cand.length > 3 || (strong && cand.length > 1))) {
     const fl = features(vars[last]);
     cand.sort((a, b) => dist(features(vars[b]), fl) - dist(features(vars[a]), fl));
-    cand = cand.slice(0, Math.max(2, Math.ceil(cand.length / 2))); // unähnlichere Hälfte
+    // Doppelbuchstabe: die unähnlichste Variante; sonst die unähnlichere Hälfte
+    cand = strong ? cand.slice(0, 1) : cand.slice(0, Math.max(2, Math.ceil(cand.length / 2)));
   }
   const idx = cand[Math.floor(rnd() * cand.length)];
   history.push(idx);
