@@ -235,6 +235,22 @@ für hell/dunkel + eigene Regeln); nach Änderungen `python3 tools/build-designs
 Nur Glassmorphism nutzt einen Weichzeichner; alle anderen Designs kommen ohne Bilder und ohne
 externe Schriften aus.
 
+## Testbilder lokal rendern (`tools/render-png.mjs`)
+
+Für die Verbesserungs-Schleife (Blindtest gegen echte Handschrift): rendert einen Text mit dem
+Generator der App als PNG.
+
+```bash
+npm install --no-save playwright && npx playwright install chromium   # einmalig
+node tools/render-png.mjs --data meine-handschrift.json --text tools/beispieltext.txt --out tools/out/bild.png
+python3 tools/measure-stroke.py original.jpg tools/out/bild.png        # optional: Strichbreite vergleichen
+```
+
+`meine-handschrift.json` ist der Export aus der App (Einstellungen → Sicherung → Exportieren) und
+bleibt lokal (steht in `.gitignore`). Standardwerte wie in Runde 3: Breite 1570 px, Stiftdicke 0.24,
+„Strichstärke variieren“ 4, „Schräge Zeilen“ 4, Zeilenabstand 4,9 % der längsten Zeile;
+alles per Option änderbar (`--help`).
+
 ## Dateistruktur
 
 | Datei | Aufgabe |

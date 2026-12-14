@@ -8,3 +8,9 @@ android/keystore.properties
 android/keystore/
 *.apk
 signing-backup/
+
+# Persönliche Handschrift-Daten (Export aus der App) und erzeugte Testbilder nie committen
+meine-handschrift*.json
+*-handschrift*.json
+tools/out/
+handschrift-original-runde*.png
